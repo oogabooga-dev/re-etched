@@ -1,16 +1,20 @@
 package gg.moonflower.etched.common.item;
 
+import gg.moonflower.etched.common.menu.BoomboxMenu;
 import gg.moonflower.etched.neoforge.Etched;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
@@ -31,12 +35,12 @@ public final class BoomboxItem extends Item {
         return boombox.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyOne();
     }
 
-    private static void setRecord(ItemStack boombox, ItemStack record) {
+    public static void setRecord(ItemStack boombox, ItemStack record) {
         if (record.isEmpty()) boombox.remove(DataComponents.CONTAINER);
         else boombox.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(record)));
     }
 
-    private static boolean accepts(ItemStack stack) {
+    public static boolean accepts(ItemStack stack) {
         return stack.getItem() instanceof EtchedMusicDiscItem || stack.getItem() instanceof AlbumCoverItem
                 || (!(stack.getItem() instanceof BoomboxItem) && stack.has(DataComponents.JUKEBOX_PLAYABLE));
     }
@@ -48,7 +52,17 @@ public final class BoomboxItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         var boombox = player.getItemInHand(hand);
-        if (!player.isSecondaryUseActive()) return InteractionResultHolder.fail(boombox);
+        if (!player.isSecondaryUseActive()) {
+            if (!Etched.USE_BOOMBOX_MENU.get()) return InteractionResultHolder.fail(boombox);
+            if (hand != InteractionHand.MAIN_HAND) return InteractionResultHolder.pass(boombox);
+            if (player instanceof ServerPlayer serverPlayer) {
+                int slot = player.getInventory().selected;
+                serverPlayer.openMenu(new SimpleMenuProvider((id, inventory, owner) -> new BoomboxMenu(id, inventory, slot),
+                        boombox.getHoverName()));
+                player.awardStat(Stats.ITEM_USED.get(this));
+            }
+            return InteractionResultHolder.sidedSuccess(boombox, level.isClientSide);
+        }
         if (isPaused(boombox)) boombox.remove(Etched.BOOMBOX_PAUSED.get());
         else boombox.set(Etched.BOOMBOX_PAUSED.get(), Unit.INSTANCE);
         return InteractionResultHolder.sidedSuccess(boombox, level.isClientSide);
@@ -56,7 +70,7 @@ public final class BoomboxItem extends Item {
 
     @Override
     public boolean overrideStackedOnOther(ItemStack boombox, Slot slot, ClickAction action, Player player) {
-        if (action != ClickAction.SECONDARY || boombox.getCount() != 1) return false;
+        if (Etched.USE_BOOMBOX_MENU.get() || action != ClickAction.SECONDARY || boombox.getCount() != 1) return false;
         var record = getRecord(boombox);
         if (slot.getItem().isEmpty()) {
             int count = record.getCount();
@@ -78,7 +92,7 @@ public final class BoomboxItem extends Item {
     @Override
     public boolean overrideOtherStackedOnMe(ItemStack boombox, ItemStack cursor, Slot slot, ClickAction action,
                                           Player player, SlotAccess access) {
-        if (action != ClickAction.SECONDARY || boombox.getCount() != 1 || !slot.allowModification(player)) return false;
+        if (Etched.USE_BOOMBOX_MENU.get() || action != ClickAction.SECONDARY || boombox.getCount() != 1 || !slot.allowModification(player)) return false;
         var record = getRecord(boombox);
         if (cursor.isEmpty()) {
             if (!record.isEmpty() && access.set(record)) {

@@ -21,7 +21,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 @EventBusSubscriber(modid = "etched_smoke", value = Dist.CLIENT)
 public final class TableClientSmoke {
-    private enum Step { OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, COVER, JUKEBOX, ALBUM_PLAYBACK, ALBUM_CONTROLS, ALBUM_JUKEBOX, DONE }
+    private enum Step { OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, COVER, JUKEBOX, ALBUM_PLAYBACK, ALBUM_CONTROLS, ALBUM_JUKEBOX, BOOMBOX, DONE }
     private static Step step = Step.OPEN;
     private static int ticks;
     private static Step lastStep;
@@ -55,8 +55,12 @@ public final class TableClientSmoke {
             return;
         }
         if (step == Step.ALBUM_JUKEBOX) {
-            if (AlbumJukeboxMenuSmoke.tick(game)) {
-                InstalledJarSmoke.pass("boombox icon and held models, synchronized pause and contained records in tooltip; base model on persisted grindstone result; recorded a disc at the table; opened, filled, reopened and emptied a slot in the album menu; played and ejected table recording, pack-only sound and vanilla Cat through positional OpenAL channels; album advanced in order, stopped at the end and cancelled on ejection; enabled hopper retained the waiting album until the jukebox was free, then played both tracks; standalone multi-track discs skipped the header, finished in order and cancelled remaining tracks on ejection; moved records and a filled cover through the album jukebox screen and reopened its nine synchronized slots; album jukebox played on chunk load, looped across sparse slots and a cover, reset on redstone, stopped on empty and on block removal; Last/Next buttons, slot highlight, track tooltip and viewer selection passed");
+            if (AlbumJukeboxMenuSmoke.tick(game)) step = Step.BOOMBOX;
+            return;
+        }
+        if (step == Step.BOOMBOX) {
+            if (BoomboxMenuClientSmoke.tick(game)) {
+                InstalledJarSmoke.pass("opened and reopened the boombox menu, moved a cover manually and by shift-click and saved one playable from a stack; boombox icon and held models, synchronized pause and contained records in tooltip; base model on persisted grindstone result; recorded a disc at the table; opened, filled, reopened and emptied a slot in the album menu; played and ejected table recording, pack-only sound and vanilla Cat through positional OpenAL channels; album advanced in order, stopped at the end and cancelled on ejection; enabled hopper retained the waiting album until the jukebox was free, then played both tracks; standalone multi-track discs skipped the header, finished in order and cancelled remaining tracks on ejection; moved records and a filled cover through the album jukebox screen and reopened its nine synchronized slots; album jukebox played on chunk load, looped across sparse slots and a cover, reset on redstone, stopped on empty and on block removal; Last/Next buttons, slot highlight, track tooltip and viewer selection passed");
                 step = Step.DONE;
                 game.stop();
             }

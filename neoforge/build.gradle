@@ -107,7 +107,7 @@ processResources {
             include "textures/item/${pattern}_label_top.png", "textures/item/${pattern}_label_bottom.png"
         }
         include 'models/item/boombox_in_hand.json', 'models/item/boombox_playing.json'
-        include 'textures/item/boombox.png', 'textures/item/boombox_model.png'
+        include 'textures/item/boombox.png', 'textures/item/boombox_model.png', 'textures/gui/container/boombox.png'
         include 'textures/item/gold_label.png'
         include 'models/item/etched_album_cover/*.json', 'textures/item/default_album_cover.png',
                 'textures/item/vanilla_album_cover.png', 'textures/item/blank_album_cover.png'
@@ -199,7 +199,7 @@ tasks.named('runTableClientSmoke') {
     doFirst {
         def config = layout.buildDirectory.file('smoke/tableClientSmoke/saves/table-test/serverconfig/etched-server.toml').get().asFile
         config.parentFile.mkdirs()
-        config.text = '["Album Cover"]\n"Use album cover menu" = true\n'
+        config.text = '["Album Cover"]\n"Use album cover menu" = true\n[Boombox]\n"Use boombox menu" = true\n'
     }
 }
 def stageTableReopenWorld = tasks.register('stageTableReopenWorld', Sync) {

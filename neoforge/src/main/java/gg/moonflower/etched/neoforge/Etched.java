@@ -10,6 +10,7 @@ import gg.moonflower.etched.common.block.AlbumJukeboxBlock;
 import gg.moonflower.etched.common.blockentity.AlbumJukeboxBlockEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import gg.moonflower.etched.common.menu.BoomboxMenu;
 import gg.moonflower.etched.common.menu.EtchingMenu;
 import gg.moonflower.etched.common.menu.AlbumCoverMenu;
 import gg.moonflower.etched.common.menu.AlbumJukeboxMenu;
@@ -72,6 +73,8 @@ public final class Etched {
     public static final DeferredItem<BlockItem> ETCHING_TABLE_ITEM = ITEMS.registerSimpleBlockItem(ETCHING_TABLE);
     public static final Supplier<MenuType<AlbumJukeboxMenu>> ALBUM_JUKEBOX_MENU = MENUS.register("album_jukebox",
             () -> IMenuTypeExtension.create(AlbumJukeboxMenu::new));
+    public static final Supplier<MenuType<BoomboxMenu>> BOOMBOX_MENU = MENUS.register("boombox",
+            () -> new MenuType<>(BoomboxMenu::new, FeatureFlags.VANILLA_SET));
     public static final Supplier<MenuType<AlbumCoverMenu>> ALBUM_COVER_MENU = MENUS.register("album_cover",
             () -> new MenuType<>(AlbumCoverMenu::new, FeatureFlags.VANILLA_SET));
     public static final Supplier<MenuType<EtchingMenu>> ETCHING_MENU = MENUS.register("etching_table",
@@ -109,10 +112,15 @@ public final class Etched {
     public static final Supplier<DataComponentType<LabelColors>> LABEL_COLORS =
             COMPONENTS.registerComponentType("label_colors", builder -> builder.persistent(LabelColors.CODEC));
 
+    public static final ModConfigSpec.BooleanValue USE_BOOMBOX_MENU;
     public static final ModConfigSpec.BooleanValue USE_ALBUM_COVER_MENU;
     private static final ModConfigSpec SERVER_CONFIG;
     static {
         var builder = new ModConfigSpec.Builder();
+        builder.push("Boombox");
+        USE_BOOMBOX_MENU = builder.comment("Open boomboxes with Use instead of inserting records by right-clicking inventory slots.")
+                .define("Use boombox menu", false);
+        builder.pop();
         builder.push("Album Cover");
         USE_ALBUM_COVER_MENU = builder.comment("Open album covers with Use instead of inserting discs by right-clicking inventory slots.")
                 .define("Use album cover menu", false);

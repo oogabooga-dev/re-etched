@@ -101,7 +101,9 @@ final class AlbumJukeboxMenuSmoke {
                     pending = server.submit(() -> {
                         var owner = server.getPlayerList().getPlayer(id);
                         AlbumJukeboxWorldSmoke.checkMenuEdits(owner.serverLevel());
-                        owner.teleportTo(owner.serverLevel(), pos.getX() + 24.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+                        var away = pos.east(24);
+                        owner.serverLevel().setBlockAndUpdate(away.below(), Blocks.STONE.defaultBlockState());
+                        owner.teleportTo(owner.serverLevel(), away.getX() + 0.5, away.getY(), away.getZ() + 0.5, 0, 0);
                     });
                     step = Step.WALK_AWAY;
                 }

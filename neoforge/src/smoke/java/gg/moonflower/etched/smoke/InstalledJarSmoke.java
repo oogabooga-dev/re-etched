@@ -39,9 +39,10 @@ public final class InstalledJarSmoke {
                 TableWorldSmoke.checkSavedRecording(event.getServer().overworld());
                 TableWorldSmoke.checkSavedMultiTrackDisc(event.getServer().overworld());
                 AlbumMenuWorldSmoke.checkSaved(event.getServer().overworld());
+                BoomboxWorldSmoke.checkMenuWorld(event.getServer().overworld());
                 AlbumMenuWorldSmoke.checkEnabledMode(event.getServer().overworld());
                 AlbumJukeboxWorldSmoke.breakAndCheckDrops(event.getServer().overworld());
-                pass("broke restored album jukebox and verified every drop; restored table recording, ejected multi-track disc, and album menu contents and artwork from client world");
+                pass("restored the paused menu-edited boombox, checked enabled-mode controls; broke restored album jukebox and verified every drop; restored table recording, ejected multi-track disc, and album menu contents and artwork from client world");
                 return;
             }
             boolean reopen = Boolean.getBoolean("etched.smoke.reopen");

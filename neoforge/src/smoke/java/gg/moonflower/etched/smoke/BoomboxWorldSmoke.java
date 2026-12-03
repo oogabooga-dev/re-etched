@@ -2,6 +2,7 @@ package gg.moonflower.etched.smoke;
 
 import gg.moonflower.etched.common.item.AlbumCoverItem;
 import gg.moonflower.etched.common.item.BoomboxItem;
+import gg.moonflower.etched.common.menu.BoomboxMenu;
 import gg.moonflower.etched.neoforge.Etched;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -101,6 +102,53 @@ final class BoomboxWorldSmoke {
                 && !BoomboxItem.isPaused(filled), "ordinary use in default inventory mode");
         toggle(player, filled, InteractionHand.MAIN_HAND, true);
         barrel.setItem(BARREL_SLOT, filled);
+    }
+
+    static void prepareMenu(ServerPlayer player) {
+        var inv = player.getInventory();
+        var original = TableWorldSmoke.barrel(player.serverLevel()).getItem(BARREL_SLOT);
+        inv.clearContent();
+        inv.setItem(0, original.copy());
+        inv.setItem(1, original.copy());
+        inv.setItem(2, InstalledJarSmoke.SAMPLE_DISC.toStack(3));
+        player.inventoryMenu.broadcastChanges();
+    }
+
+    static void storeMenuResult(ServerPlayer player) {
+        var barrel = TableWorldSmoke.barrel(player.serverLevel());
+        var inv = player.getInventory();
+        check(player.containerMenu == player.inventoryMenu, "menu closed on server");
+        check(ItemStack.matches(inv.getItem(0), barrel.getItem(BARREL_SLOT)), "identical neighbouring boombox intact");
+        check(ItemStack.matches(inv.getItem(8), BoomboxItem.getRecord(inv.getItem(0))), "cover returned intact");
+        check(ItemStack.matches(inv.getItem(2), InstalledJarSmoke.SAMPLE_DISC.toStack(2)), "two playable items left");
+        barrel.setItem(BARREL_SLOT, inv.removeItemNoUpdate(1));
+        barrel.setChanged();
+    }
+
+    static void checkMenuWorld(ServerLevel level) {
+        var box = TableWorldSmoke.barrel(level).getItem(BARREL_SLOT);
+        check(Etched.USE_BOOMBOX_MENU.get() && BoomboxItem.isPaused(box)
+                && ItemStack.matches(BoomboxItem.getRecord(box), InstalledJarSmoke.SAMPLE_DISC.toStack()), "saved menu edit and pause");
+        var player = FakePlayerFactory.getMinecraft(level);
+        var inv = player.getInventory();
+        var empty = Etched.BOOMBOX.toStack();
+        inv.selected = 0;
+        inv.setItem(0, empty);
+        var menu = player.inventoryMenu;
+        menu.setCarried(Items.MUSIC_DISC_CAT.getDefaultInstance());
+        menu.clicked(36, 1, ClickType.PICKUP, player);
+        check(menu.getCarried().is(Etched.BOOMBOX.get()) && inv.getItem(0).is(Items.MUSIC_DISC_CAT), "direct cursor insertion disabled");
+        menu.clicked(36, 1, ClickType.PICKUP, player);
+        check(BoomboxItem.getRecord(empty).isEmpty() && inv.getItem(0).is(Etched.BOOMBOX.get()), "direct slot insertion disabled");
+        menu.setCarried(ItemStack.EMPTY);
+
+        var opened = new BoomboxMenu(1, inv, 0);
+        inv.setItem(1, Etched.BLANK_MUSIC_DISC.toStack());
+        opened.clicked(29, 0, ClickType.QUICK_MOVE, player);
+        check(!opened.getSlot(0).hasItem() && inv.getItem(1).is(Etched.BLANK_MUSIC_DISC.get()), "blank refused");
+        inv.setItem(0, empty.copy());
+        check(!opened.stillValid(player), "identical replacement invalidated open menu");
+        toggle(player, empty, InteractionHand.OFF_HAND, true);
     }
 
     private static void toggle(ServerPlayer player, ItemStack box, InteractionHand hand, boolean paused) {
