@@ -1,4 +1,12 @@
 {
+  "album_cover_track": {
+    "sounds": [
+      {
+        "name": "minecraft:note/harp",
+        "stream": true
+      }
+    ]
+  },
   "pack_track": {
     "sounds": [
       {

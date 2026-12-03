@@ -9,6 +9,8 @@ import java.util.Map;
 import gg.moonflower.etched.common.item.AlbumCoverItem;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
+import gg.moonflower.etched.common.block.AlbumJukeboxBlock;
+import net.minecraft.util.RandomSource;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ClickType;
@@ -19,7 +21,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 @EventBusSubscriber(modid = "etched_smoke", value = Dist.CLIENT)
 public final class TableClientSmoke {
-    private enum Step { OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, COVER, JUKEBOX, DONE }
+    private enum Step { OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, COVER, JUKEBOX, ALBUM_PLAYBACK, ALBUM_CONTROLS, ALBUM_JUKEBOX, DONE }
     private static Step step = Step.OPEN;
     private static int ticks;
     private static Step lastStep;
@@ -41,7 +43,23 @@ public final class TableClientSmoke {
             return;
         }
         if (step == Step.JUKEBOX) {
-            if (JukeboxClientSmoke.tick(game)) finish(game);
+            if (JukeboxClientSmoke.tick(game)) step = Step.ALBUM_PLAYBACK;
+            return;
+        }
+        if (step == Step.ALBUM_PLAYBACK) {
+            if (AlbumJukeboxPlaybackSmoke.tick(game)) step = Step.ALBUM_CONTROLS;
+            return;
+        }
+        if (step == Step.ALBUM_CONTROLS) {
+            if (AlbumJukeboxControlsSmoke.tick(game)) step = Step.ALBUM_JUKEBOX;
+            return;
+        }
+        if (step == Step.ALBUM_JUKEBOX) {
+            if (AlbumJukeboxMenuSmoke.tick(game)) {
+                InstalledJarSmoke.pass("base model on persisted grindstone result; recorded a disc at the table; opened, filled, reopened and emptied a slot in the album menu; played and ejected table recording, pack-only sound and vanilla Cat through positional OpenAL channels; album advanced in order, stopped at the end and cancelled on ejection; enabled hopper retained the waiting album until the jukebox was free, then played both tracks; standalone multi-track discs skipped the header, finished in order and cancelled remaining tracks on ejection; moved records and a filled cover through the album jukebox screen and reopened its nine synchronized slots; album jukebox played on chunk load, looped across sparse slots and a cover, reset on redstone, stopped on empty and on block removal; Last/Next buttons, slot highlight, track tooltip and viewer selection passed");
+                step = Step.DONE;
+                game.stop();
+            }
             return;
         }
         if (step == Step.OPEN) {
@@ -52,6 +70,7 @@ public final class TableClientSmoke {
             if (AlbumCoverItem.getRecords(resetCover).size() != 2 || AlbumCoverItem.getCoverStack(resetCover).isPresent()) {
                 throw new AssertionError("Unexpected synchronized grindstone result");
             }
+            checkAlbumJukeboxModels(game);
             DiscModelSmoke.checkLayers(game, resetCover, Map.of(0, "etched:item/default_album_cover"));
             game.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, TableWorldSmoke.hit(TableWorldSmoke.TABLE));
             step = Step.INSERT;
@@ -106,10 +125,20 @@ public final class TableClientSmoke {
         }
     }
 
-    private static void finish(Minecraft game) throws IOException {
-        InstalledJarSmoke.pass("recorded a disc, edited an album cover and played local records in a vanilla jukebox");
-        step = Step.DONE;
-        game.stop();
+    private static void checkAlbumJukeboxModels(Minecraft game) {
+        var state = game.level.getBlockState(AlbumJukeboxWorldSmoke.POS);
+        if (!state.is(Etched.ALBUM_JUKEBOX.get()) || !state.getValue(AlbumJukeboxBlock.HAS_RECORD)) {
+            throw new AssertionError("Missing filled album jukebox on client");
+        }
+        for (boolean filled : new boolean[]{false, true}) {
+            var variant = state.setValue(AlbumJukeboxBlock.HAS_RECORD, filled);
+            var quads = game.getBlockRenderer().getBlockModel(variant)
+                    .getQuads(variant, variant.getValue(AlbumJukeboxBlock.FACING), RandomSource.create(0));
+            String sprite = filled ? "etched:block/album_jukebox_front_full" : "etched:block/album_jukebox_front";
+            if (quads.size() != 1 || !quads.getFirst().getSprite().contents().name().toString().equals(sprite)) {
+                throw new AssertionError("Wrong front texture for album jukebox: " + sprite);
+            }
+        }
     }
 
     private static EditBox field(EtchingScreen screen) {

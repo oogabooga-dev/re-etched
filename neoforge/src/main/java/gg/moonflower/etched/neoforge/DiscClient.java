@@ -3,11 +3,13 @@ package gg.moonflower.etched.neoforge;
 import gg.moonflower.etched.common.network.play.PlayLocalRecordPacket;
 import net.minecraft.client.Minecraft;
 import gg.moonflower.etched.client.LocalAlbumPlayback;
+import gg.moonflower.etched.client.AlbumJukeboxPlayback;
 import net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent;
 import net.minecraft.core.Holder;
 import gg.moonflower.etched.common.item.EtchedMusicDiscItem;
 import gg.moonflower.etched.client.screen.EtchingScreen;
 import gg.moonflower.etched.client.screen.AlbumCoverScreen;
+import gg.moonflower.etched.client.screen.AlbumJukeboxScreen;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import gg.moonflower.etched.common.item.ComplexMusicLabelItem;
 import gg.moonflower.etched.common.item.MusicLabelItem;
@@ -27,6 +29,7 @@ public final class DiscClient {
         var game = Minecraft.getInstance();
         if (game != null) game.execute(() -> {
             LocalAlbumPlayback.clear();
+            AlbumJukeboxPlayback.soundReloaded();
         });
     }
 
@@ -36,6 +39,7 @@ public final class DiscClient {
 
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(Etched.ALBUM_JUKEBOX_MENU.get(), AlbumJukeboxScreen::new);
         event.register(Etched.ALBUM_COVER_MENU.get(), AlbumCoverScreen::new);
         event.register(Etched.ETCHING_MENU.get(), EtchingScreen::new);
     }

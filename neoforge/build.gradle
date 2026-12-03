@@ -108,6 +108,7 @@ processResources {
         include 'models/item/music_label.json', 'models/item/complex_music_label.json'
         include 'textures/item/music_label_top.png', 'textures/item/music_label_bottom.png'
         include 'textures/gui/edit_music_label.png', 'textures/gui/label.png'
+        include 'blockstates/album_jukebox.json', 'models/block/album_jukebox*.json', 'models/item/album_jukebox.json', 'textures/block/album_jukebox*.png'
         include 'blockstates/etching_table.json', 'models/block/etching_table.json', 'models/item/etching_table.json'
         include 'textures/block/etching_table_*.png', 'textures/gui/container/etching_table.png', 'textures/item/empty_etching_table_slot_*.png'
         include 'sounds.json', 'sounds/ui/etching_table/*.ogg'

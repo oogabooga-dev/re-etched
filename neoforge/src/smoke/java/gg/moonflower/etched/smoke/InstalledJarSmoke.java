@@ -40,14 +40,17 @@ public final class InstalledJarSmoke {
                 TableWorldSmoke.checkSavedMultiTrackDisc(event.getServer().overworld());
                 AlbumMenuWorldSmoke.checkSaved(event.getServer().overworld());
                 AlbumMenuWorldSmoke.checkEnabledMode(event.getServer().overworld());
-                pass("restored table recording, ejected multi-track disc, and album menu contents and artwork from client world");
+                AlbumJukeboxWorldSmoke.breakAndCheckDrops(event.getServer().overworld());
+                pass("broke restored album jukebox and verified every drop; restored table recording, ejected multi-track disc, and album menu contents and artwork from client world");
                 return;
             }
             boolean reopen = Boolean.getBoolean("etched.smoke.reopen");
             DiscWorldSmoke.run(event.getServer().overworld(), reopen);
             TableWorldSmoke.craftAndPlace(event.getServer().overworld(), reopen);
-            pass(reopen ? "restored discs, labels and clones; extracted both album records after restart; nine-disc limit, inventory codec, bulk return and both grindstone results passed"
-                    : "crafted labels, disc copies and album cover; inserted two distinct recordings; reset artwork in both grindstone slots");
+            if (reopen) AlbumJukeboxWorldSmoke.checkSaved(event.getServer().overworld());
+            else AlbumJukeboxWorldSmoke.craftAndFill(event.getServer().overworld());
+            pass(reopen ? "restored album jukebox slots and comparator; restored discs, labels and clones; extracted both album records after restart; nine-disc limit, inventory codec, bulk return and both grindstone results passed"
+                    : "crafted, placed and filled album jukebox; crafted labels, disc copies and album cover; inserted two distinct recordings; reset artwork in both grindstone slots");
         } catch (IOException e) {
             throw new IllegalStateException(e);
         } finally {

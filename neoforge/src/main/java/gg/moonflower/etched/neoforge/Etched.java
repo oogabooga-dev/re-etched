@@ -3,9 +3,16 @@ package gg.moonflower.etched.neoforge;
 import gg.moonflower.etched.common.item.AlbumCoverItem;
 import gg.moonflower.etched.common.item.BlankMusicDiscItem;
 import gg.moonflower.etched.common.block.EtchingTableBlock;
+import gg.moonflower.etched.common.block.AlbumJukeboxBlock;
+import gg.moonflower.etched.common.blockentity.AlbumJukeboxBlockEntity;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import gg.moonflower.etched.common.menu.EtchingMenu;
 import gg.moonflower.etched.common.menu.AlbumCoverMenu;
+import gg.moonflower.etched.common.menu.AlbumJukeboxMenu;
 import gg.moonflower.etched.common.network.play.PlayLocalAlbumPacket;
+import gg.moonflower.etched.common.network.play.SelectAlbumTrackPacket;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import gg.moonflower.etched.common.network.play.PlayLocalRecordPacket;
 import gg.moonflower.etched.common.network.play.EtchLocalSoundPacket;
 import net.minecraft.world.item.BlockItem;
@@ -48,11 +55,20 @@ import java.util.function.Supplier;
 public final class Etched {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("etched");
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks("etched");
+    private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, "etched");
+    public static final DeferredBlock<AlbumJukeboxBlock> ALBUM_JUKEBOX = BLOCKS.register("album_jukebox",
+            () -> new AlbumJukeboxBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.JUKEBOX)));
+    public static final DeferredItem<BlockItem> ALBUM_JUKEBOX_ITEM = ITEMS.registerSimpleBlockItem(ALBUM_JUKEBOX);
+    public static final Supplier<BlockEntityType<AlbumJukeboxBlockEntity>> ALBUM_JUKEBOX_BE = BLOCK_ENTITIES.register("album_jukebox",
+            () -> BlockEntityType.Builder.of(AlbumJukeboxBlockEntity::new, ALBUM_JUKEBOX.get()).build(null));
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, "etched");
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, "etched");
     public static final DeferredBlock<EtchingTableBlock> ETCHING_TABLE = BLOCKS.register("etching_table", () ->
             new EtchingTableBlock(BlockBehaviour.Properties.of().mapColor(MapColor.PODZOL).strength(2.5F).sound(SoundType.WOOD)));
     public static final DeferredItem<BlockItem> ETCHING_TABLE_ITEM = ITEMS.registerSimpleBlockItem(ETCHING_TABLE);
+    public static final Supplier<MenuType<AlbumJukeboxMenu>> ALBUM_JUKEBOX_MENU = MENUS.register("album_jukebox",
+            () -> IMenuTypeExtension.create(AlbumJukeboxMenu::new));
     public static final Supplier<MenuType<AlbumCoverMenu>> ALBUM_COVER_MENU = MENUS.register("album_cover",
             () -> new MenuType<>(AlbumCoverMenu::new, FeatureFlags.VANILLA_SET));
     public static final Supplier<MenuType<EtchingMenu>> ETCHING_MENU = MENUS.register("etching_table",
@@ -101,6 +117,7 @@ public final class Etched {
         container.registerConfig(ModConfig.Type.SERVER, SERVER_CONFIG);
         COMPONENTS.register(bus);
         BLOCKS.register(bus);
+        BLOCK_ENTITIES.register(bus);
         MENUS.register(bus);
         SOUNDS.register(bus);
         ITEMS.register(bus);
@@ -109,6 +126,7 @@ public final class Etched {
         bus.addListener(EtchLocalSoundPacket::register);
         bus.addListener(PlayLocalRecordPacket::register);
         bus.addListener(PlayLocalAlbumPacket::register);
+        bus.addListener(SelectAlbumTrackPacket::register);
         bus.addListener(Etched::commonSetup);
         bus.addListener(Etched::creativeTab);
         NeoForge.EVENT_BUS.addListener(Etched::onGrindstoneChange);
@@ -136,6 +154,7 @@ public final class Etched {
     private static void creativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(ETCHING_TABLE_ITEM.get());
+            event.accept(ALBUM_JUKEBOX_ITEM.get());
         }
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(ALBUM_COVER.get());
