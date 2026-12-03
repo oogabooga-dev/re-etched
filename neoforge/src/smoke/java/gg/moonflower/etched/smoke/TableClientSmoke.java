@@ -56,7 +56,7 @@ public final class TableClientSmoke {
         }
         if (step == Step.ALBUM_JUKEBOX) {
             if (AlbumJukeboxMenuSmoke.tick(game)) {
-                InstalledJarSmoke.pass("base model on persisted grindstone result; recorded a disc at the table; opened, filled, reopened and emptied a slot in the album menu; played and ejected table recording, pack-only sound and vanilla Cat through positional OpenAL channels; album advanced in order, stopped at the end and cancelled on ejection; enabled hopper retained the waiting album until the jukebox was free, then played both tracks; standalone multi-track discs skipped the header, finished in order and cancelled remaining tracks on ejection; moved records and a filled cover through the album jukebox screen and reopened its nine synchronized slots; album jukebox played on chunk load, looped across sparse slots and a cover, reset on redstone, stopped on empty and on block removal; Last/Next buttons, slot highlight, track tooltip and viewer selection passed");
+                InstalledJarSmoke.pass("boombox icon and held models, synchronized pause and contained records in tooltip; base model on persisted grindstone result; recorded a disc at the table; opened, filled, reopened and emptied a slot in the album menu; played and ejected table recording, pack-only sound and vanilla Cat through positional OpenAL channels; album advanced in order, stopped at the end and cancelled on ejection; enabled hopper retained the waiting album until the jukebox was free, then played both tracks; standalone multi-track discs skipped the header, finished in order and cancelled remaining tracks on ejection; moved records and a filled cover through the album jukebox screen and reopened its nine synchronized slots; album jukebox played on chunk load, looped across sparse slots and a cover, reset on redstone, stopped on empty and on block removal; Last/Next buttons, slot highlight, track tooltip and viewer selection passed");
                 step = Step.DONE;
                 game.stop();
             }
@@ -70,6 +70,9 @@ public final class TableClientSmoke {
             if (AlbumCoverItem.getRecords(resetCover).size() != 2 || AlbumCoverItem.getCoverStack(resetCover).isPresent()) {
                 throw new AssertionError("Unexpected synchronized grindstone result");
             }
+            var boombox = player.getInventory().getItem(5);
+            if (!boombox.is(Etched.BOOMBOX.get())) return;
+            BoomboxClientSmoke.check(game, boombox);
             checkAlbumJukeboxModels(game);
             DiscModelSmoke.checkLayers(game, resetCover, Map.of(0, "etched:item/default_album_cover"));
             game.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, TableWorldSmoke.hit(TableWorldSmoke.TABLE));

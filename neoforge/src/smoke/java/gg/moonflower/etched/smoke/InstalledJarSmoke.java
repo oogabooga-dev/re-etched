@@ -49,8 +49,8 @@ public final class InstalledJarSmoke {
             TableWorldSmoke.craftAndPlace(event.getServer().overworld(), reopen);
             if (reopen) AlbumJukeboxWorldSmoke.checkSaved(event.getServer().overworld());
             else AlbumJukeboxWorldSmoke.craftAndFill(event.getServer().overworld());
-            pass(reopen ? "restored album jukebox slots and comparator; restored discs, labels and clones; extracted both album records after restart; nine-disc limit, inventory codec, bulk return and both grindstone results passed"
-                    : "crafted, placed and filled album jukebox; crafted labels, disc copies and album cover; inserted two distinct recordings; reset artwork in both grindstone slots");
+            pass(reopen ? "restored paused boombox and extracted its decorated cover with both discs; restored album jukebox slots and comparator; restored discs, labels and clones; extracted both album records after restart; nine-disc limit, inventory codec, bulk return and both grindstone results passed"
+                    : "crafted boombox, inserted and extracted records in both inventory directions, paused and stored a filled cover; crafted, placed and filled album jukebox; crafted labels, disc copies and album cover; inserted two distinct recordings; reset artwork in both grindstone slots");
         } catch (IOException e) {
             throw new IllegalStateException(e);
         } finally {

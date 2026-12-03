@@ -2,6 +2,9 @@ package gg.moonflower.etched.neoforge;
 
 import gg.moonflower.etched.common.item.AlbumCoverItem;
 import gg.moonflower.etched.common.item.BlankMusicDiscItem;
+import gg.moonflower.etched.common.item.BoomboxItem;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.util.Unit;
 import gg.moonflower.etched.common.block.EtchingTableBlock;
 import gg.moonflower.etched.common.block.AlbumJukeboxBlock;
 import gg.moonflower.etched.common.blockentity.AlbumJukeboxBlockEntity;
@@ -90,6 +93,10 @@ public final class Etched {
             ITEMS.registerItem("etched_music_disc", EtchedMusicDiscItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredItem<AlbumCoverItem> ALBUM_COVER =
             ITEMS.registerItem("album_cover", AlbumCoverItem::new, new Item.Properties().stacksTo(1));
+    public static final DeferredItem<BoomboxItem> BOOMBOX =
+            ITEMS.registerItem("boombox", BoomboxItem::new, new Item.Properties().stacksTo(1));
+    public static final Supplier<DataComponentType<Unit>> BOOMBOX_PAUSED = COMPONENTS.registerComponentType("boombox_paused",
+            builder -> builder.persistent(Unit.CODEC).networkSynchronized(StreamCodec.unit(Unit.INSTANCE)));
     public static final Supplier<DataComponentType<ItemContainerContents>> COVER_RECORD =
             COMPONENTS.registerComponentType("cover_record", builder -> builder.persistent(ItemContainerContents.CODEC)
                     .networkSynchronized(ItemContainerContents.STREAM_CODEC));
@@ -157,6 +164,7 @@ public final class Etched {
             event.accept(ALBUM_JUKEBOX_ITEM.get());
         }
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            event.accept(BOOMBOX.get());
             event.accept(ALBUM_COVER.get());
             event.accept(MUSIC_LABEL.get());
             event.accept(BLANK_MUSIC_DISC.get());

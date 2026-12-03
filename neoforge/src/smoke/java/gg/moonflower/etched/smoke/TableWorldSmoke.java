@@ -60,6 +60,7 @@ final class TableWorldSmoke {
         player.getInventory().setItem(1, barrel.getItem(1).copyWithCount(1));
         player.getInventory().setItem(2, barrel.getItem(7).copyWithCount(1));
         player.getInventory().setItem(4, barrel.getItem(GrindstoneSmoke.TOP_RESULT).copy());
+        player.getInventory().setItem(5, barrel.getItem(BoomboxWorldSmoke.BARREL_SLOT).copy());
     }
 
     static void storeResult(ServerPlayer player) {

@@ -96,12 +96,18 @@ processResources {
     filesMatching('META-INF/neoforge.mods.toml') { expand mod_version: project.version }
     from('../src/main/resources') { include 'META-INF/licenses/**', 're-etched.logo.png' }
     from('../src/main/resources') { include 'assets/minecraft/models/item/etched_album_cover/*.json' }
+    from('../src/main/resources/assets/etched/models/item/boombox.json') {
+        into 'assets/etched/models/item'
+        rename { 'boombox_icon.json' }
+    }
     from('../src/main/resources/assets/etched') {
         into 'assets/etched'
         include 'models/item/*music_disc.json', 'textures/item/blank_music_disc.png', 'textures/item/etched_music_disc.png', 'lang/*.json'
         for (pattern in ['flat', 'cross', 'eye', 'parallel', 'star']) {
             include "textures/item/${pattern}_label_top.png", "textures/item/${pattern}_label_bottom.png"
         }
+        include 'models/item/boombox_in_hand.json', 'models/item/boombox_playing.json'
+        include 'textures/item/boombox.png', 'textures/item/boombox_model.png'
         include 'textures/item/gold_label.png'
         include 'models/item/etched_album_cover/*.json', 'textures/item/default_album_cover.png',
                 'textures/item/vanilla_album_cover.png', 'textures/item/blank_album_cover.png'
