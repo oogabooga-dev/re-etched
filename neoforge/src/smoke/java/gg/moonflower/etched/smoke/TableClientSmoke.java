@@ -19,7 +19,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 @EventBusSubscriber(modid = "etched_smoke", value = Dist.CLIENT)
 public final class TableClientSmoke {
-    private enum Step { OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, COVER, DONE }
+    private enum Step { OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, COVER, JUKEBOX, DONE }
     private static Step step = Step.OPEN;
     private static int ticks;
     private static Step lastStep;
@@ -37,7 +37,11 @@ public final class TableClientSmoke {
         var player = game.player;
         if (player == null || game.level == null || game.gameMode == null || game.getOverlay() != null) return;
         if (step == Step.COVER) {
-            if (AlbumMenuClientSmoke.tick(game)) finish(game);
+            if (AlbumMenuClientSmoke.tick(game)) step = Step.JUKEBOX;
+            return;
+        }
+        if (step == Step.JUKEBOX) {
+            if (JukeboxClientSmoke.tick(game)) finish(game);
             return;
         }
         if (step == Step.OPEN) {
@@ -103,7 +107,7 @@ public final class TableClientSmoke {
     }
 
     private static void finish(Minecraft game) throws IOException {
-        InstalledJarSmoke.pass("recorded a disc and edited an album cover");
+        InstalledJarSmoke.pass("recorded a disc, edited an album cover and played local records in a vanilla jukebox");
         step = Step.DONE;
         game.stop();
     }

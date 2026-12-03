@@ -1,0 +1,26 @@
+{
+  "pack_track": {
+    "sounds": [
+      {
+        "name": "minecraft:music_disc.13",
+        "type": "event"
+      }
+    ]
+  },
+  "album_intro": {
+    "sounds": [
+      {
+        "name": "minecraft:note/harp",
+        "stream": true
+      }
+    ]
+  },
+  "album_outro": {
+    "sounds": [
+      {
+        "name": "minecraft:note/harp2",
+        "stream": true
+      }
+    ]
+  }
+}

@@ -1,5 +1,10 @@
 package gg.moonflower.etched.neoforge;
 
+import gg.moonflower.etched.common.network.play.PlayLocalRecordPacket;
+import net.minecraft.client.Minecraft;
+import gg.moonflower.etched.client.LocalAlbumPlayback;
+import net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent;
+import net.minecraft.core.Holder;
 import gg.moonflower.etched.common.item.EtchedMusicDiscItem;
 import gg.moonflower.etched.client.screen.EtchingScreen;
 import gg.moonflower.etched.client.screen.AlbumCoverScreen;
@@ -17,6 +22,18 @@ import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 
 @EventBusSubscriber(modid = "etched", value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class DiscClient {
+    @SubscribeEvent
+    public static void soundEngineReloaded(SoundEngineLoadEvent event) {
+        var game = Minecraft.getInstance();
+        if (game != null) game.execute(() -> {
+            LocalAlbumPlayback.clear();
+        });
+    }
+
+    public static void playRecord(PlayLocalRecordPacket packet) {
+        Minecraft.getInstance().levelRenderer.playJukeboxSong(Holder.direct(packet.song()), packet.pos());
+    }
+
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(Etched.ALBUM_COVER_MENU.get(), AlbumCoverScreen::new);

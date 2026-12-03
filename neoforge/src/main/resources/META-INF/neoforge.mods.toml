@@ -23,3 +23,6 @@ modId="neoforge"
 type="required"
 versionRange="[21.1.268,21.2)"
 side="BOTH"
+
+[[mixins]]
+config="etched.mixins.json"

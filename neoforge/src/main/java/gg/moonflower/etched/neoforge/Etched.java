@@ -5,6 +5,8 @@ import gg.moonflower.etched.common.item.BlankMusicDiscItem;
 import gg.moonflower.etched.common.block.EtchingTableBlock;
 import gg.moonflower.etched.common.menu.EtchingMenu;
 import gg.moonflower.etched.common.menu.AlbumCoverMenu;
+import gg.moonflower.etched.common.network.play.PlayLocalAlbumPacket;
+import gg.moonflower.etched.common.network.play.PlayLocalRecordPacket;
 import gg.moonflower.etched.common.network.play.EtchLocalSoundPacket;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.sounds.SoundEvent;
@@ -105,6 +107,8 @@ public final class Etched {
         RECIPES.register(bus);
         bus.addListener(ServerboundEditMusicLabelPacket::register);
         bus.addListener(EtchLocalSoundPacket::register);
+        bus.addListener(PlayLocalRecordPacket::register);
+        bus.addListener(PlayLocalAlbumPacket::register);
         bus.addListener(Etched::commonSetup);
         bus.addListener(Etched::creativeTab);
         NeoForge.EVENT_BUS.addListener(Etched::onGrindstoneChange);

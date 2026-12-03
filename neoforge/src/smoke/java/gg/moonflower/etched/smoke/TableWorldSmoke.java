@@ -90,6 +90,28 @@ final class TableWorldSmoke {
                 && EtchedMusicDiscItem.getLabelSecondaryColor(result) == ComplexMusicLabelItem.getSecondaryColor(label), "disc appearance");
     }
 
+    static final int EJECTED_MULTI_DISC_SLOT = 17;
+    static final String INTRO = "etched_smoke:album_intro";
+    static final String OUTRO = "etched_smoke:album_outro";
+
+    static ItemStack multiTrackDisc(ServerLevel level, boolean ejectDuringPlayback) {
+        var stack = barrel(level).getItem(8).copy();
+        var header = Etched.ETCHED_MUSIC_DISC.get().getAlbum(stack).orElseThrow().withTitle("Album heading");
+        var first = header.withUrl(INTRO).withTitle("First track");
+        var last = header.withUrl(OUTRO).withTitle("Last track");
+        if (ejectDuringPlayback) {
+            EtchedMusicDiscItem.setMusic(stack, header, first, header.withUrl("minecraft:music_disc.cat").withTitle("Middle track"), last);
+        } else {
+            EtchedMusicDiscItem.setMusic(stack, header, first, last);
+        }
+        return stack;
+    }
+
+    static void checkSavedMultiTrackDisc(ServerLevel level) {
+        check(ItemStack.matches(multiTrackDisc(level, true), barrel(level).getItem(EJECTED_MULTI_DISC_SLOT)),
+                "ejected multi-track disc and its unplayed final track after world reopen");
+    }
+
     static BarrelBlockEntity barrel(ServerLevel level) {
         level.getChunkAt(BARREL);
         return (BarrelBlockEntity) level.getBlockEntity(BARREL);

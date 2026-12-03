@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "gg.moonflower.etched.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["JukeboxBlockEntityMixin"],
+  "client": ["client.LevelRendererAccessor"],
+  "injectors": { "defaultRequire": 1 }
+}

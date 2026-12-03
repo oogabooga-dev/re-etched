@@ -8,7 +8,10 @@ import gg.moonflower.etched.neoforge.Etched;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
@@ -33,6 +36,22 @@ public class EtchedMusicDiscItem extends Item {
     public int getTrackCount(ItemStack stack) {
         DiscRecording recording = stack.get(Etched.RECORDING.get());
         return recording == null ? 0 : recording.tracks().size();
+    }
+
+    public Optional<TrackData> singleLocalTrack(ItemStack stack) {
+        var recording = stack.get(Etched.RECORDING.get());
+        if (recording == null || recording.hasAlbumHeader()) return Optional.empty();
+        return recording.localTracks().findFirst();
+    }
+
+    public Stream<TrackData> localTracks(ItemStack stack) {
+        var recording = stack.get(Etched.RECORDING.get());
+        return recording == null ? Stream.empty() : recording.localTracks();
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        return LocalRecordPlayback.insert(context);
     }
 
     public static void setMusic(ItemStack stack, TrackData... tracks) {

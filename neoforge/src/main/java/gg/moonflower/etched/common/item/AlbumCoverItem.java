@@ -13,6 +13,8 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.SlotAccess;
@@ -117,6 +119,11 @@ public class AlbumCoverItem extends Item {
             playSound(player, SoundEvents.BUNDLE_INSERT);
         }
         return true;
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        return LocalRecordPlayback.insert(context);
     }
 
     @Override

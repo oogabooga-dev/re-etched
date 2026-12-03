@@ -37,9 +37,10 @@ public final class InstalledJarSmoke {
         try {
             if (Boolean.getBoolean("etched.smoke.tableReopen")) {
                 TableWorldSmoke.checkSavedRecording(event.getServer().overworld());
+                TableWorldSmoke.checkSavedMultiTrackDisc(event.getServer().overworld());
                 AlbumMenuWorldSmoke.checkSaved(event.getServer().overworld());
                 AlbumMenuWorldSmoke.checkEnabledMode(event.getServer().overworld());
-                pass("restored table recording, and album menu contents and artwork from client world");
+                pass("restored table recording, ejected multi-track disc, and album menu contents and artwork from client world");
                 return;
             }
             boolean reopen = Boolean.getBoolean("etched.smoke.reopen");
