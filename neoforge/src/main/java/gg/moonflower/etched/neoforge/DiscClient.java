@@ -1,0 +1,46 @@
+package gg.moonflower.etched.neoforge;
+
+import gg.moonflower.etched.common.item.EtchedMusicDiscItem;
+import gg.moonflower.etched.common.item.ComplexMusicLabelItem;
+import gg.moonflower.etched.common.item.MusicLabelItem;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+
+@EventBusSubscriber(modid = "etched", value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+public final class DiscClient {
+    @SubscribeEvent
+    public static void registerProperty(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> ItemProperties.register(Etched.ETCHED_MUSIC_DISC.get(),
+                ResourceLocation.fromNamespaceAndPath("etched", "pattern"),
+                (stack, level, owner, seed) -> EtchedMusicDiscItem.getPattern(stack).ordinal() / 10F));
+    }
+
+    @SubscribeEvent
+    public static void registerColors(RegisterColorHandlersEvent.Item event) {
+        event.register((stack, index) -> index == 0 || index == 1
+                ? FastColor.ARGB32.opaque(MusicLabelItem.getLabelColor(stack)) : -1, Etched.MUSIC_LABEL.get());
+        event.register((stack, index) -> switch (index) {
+            case 0 -> FastColor.ARGB32.opaque(ComplexMusicLabelItem.getPrimaryColor(stack));
+            case 1 -> FastColor.ARGB32.opaque(ComplexMusicLabelItem.getSecondaryColor(stack));
+            default -> -1;
+        }, Etched.COMPLEX_MUSIC_LABEL.get());
+        event.register((stack, index) -> index == 0
+                ? FastColor.ARGB32.opaque(Etched.BLANK_MUSIC_DISC.get().getColor(stack)) : -1,
+                Etched.BLANK_MUSIC_DISC.get());
+        event.register((stack, index) -> {
+            if (index == 0) return FastColor.ARGB32.opaque(EtchedMusicDiscItem.getDiscColor(stack));
+            if (!EtchedMusicDiscItem.getPattern(stack).isColorable()) return -1;
+            return switch (index) {
+                case 1 -> FastColor.ARGB32.opaque(EtchedMusicDiscItem.getLabelPrimaryColor(stack));
+                case 2 -> FastColor.ARGB32.opaque(EtchedMusicDiscItem.getLabelSecondaryColor(stack));
+                default -> -1;
+            };
+        }, Etched.ETCHED_MUSIC_DISC.get());
+    }
+}

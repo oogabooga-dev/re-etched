@@ -26,7 +26,10 @@ public final class InstalledJarSmoke {
     private static void serverStarted(ServerStartedEvent event) {
         if (!event.getServer().isDedicatedServer()) return;
         try {
-            pass("loaded installed mod on the dedicated server");
+            boolean reopen = Boolean.getBoolean("etched.smoke.reopen");
+            DiscWorldSmoke.run(event.getServer().overworld(), reopen);
+            pass(reopen ? "restored discs and labels"
+                    : "stored discs and crafted labels");
         } catch (IOException e) {
             throw new IllegalStateException(e);
         } finally {

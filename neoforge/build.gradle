@@ -21,6 +21,8 @@ sourceSets.main.java.source(sharedAudio)
 sourceSets.test.java {
     srcDir '../src/test/java'
     include streamPackage + 'RadioMp3AudioStreamTest.java', streamPackage + 'RadioMonoAudioStreamTest.java'
+    include 'gg/moonflower/etched/api/record/TrackDataCharacterizationTest.java'
+    include 'gg/moonflower/etched/common/network/play/LabelEditCodecTest.java'
 }
 sourceSets.test.resources.srcDir '../src/test/resources'
 sourceSets { smoke }
@@ -44,13 +46,29 @@ neoForge {
     runs {
         clientSmoke { client() }
         serverSmoke { server(); programArgument '--nogui' }
+        serverReopenSmoke {
+            server()
+            programArgument '--nogui'
+            systemProperty 'etched.smoke.reopen', 'true'
+        }
         configureEach {
             sourceSet = sourceSets.smoke
             loadedMods = [mods.etched_smoke]
-            gameDirectory = layout.buildDirectory.dir("smoke/" + name)
+            gameDirectory = layout.buildDirectory.dir("smoke/" + (name == 'serverReopenSmoke' ? 'serverSmoke' : name))
         }
     }
 }
+tasks.named('runServerReopenSmoke') {
+    dependsOn 'runServerSmoke'
+    timeout = Duration.ofMinutes(8)
+    def result = layout.buildDirectory.file('smoke/serverSmoke/result.txt')
+    doFirst { project.delete(result) }
+    doLast {
+        if (!result.get().asFile.text.contains('restored discs')) throw new GradleException('Disc reload failed')
+        logger.lifecycle(result.get().asFile.text.trim())
+    }
+}
+
 configurations { codecs }
 configurations.implementation.extendsFrom configurations.codecs
 dependencies {
@@ -66,6 +84,17 @@ processResources {
     inputs.property 'mod_version', project.version
     filesMatching('META-INF/neoforge.mods.toml') { expand mod_version: project.version }
     from('../src/main/resources') { include 'META-INF/licenses/**', 're-etched.logo.png' }
+    from('../src/main/resources/assets/etched') {
+        into 'assets/etched'
+        include 'models/item/*music_disc.json', 'textures/item/blank_music_disc.png', 'textures/item/etched_music_disc.png', 'lang/*.json'
+        for (pattern in ['flat', 'cross', 'eye', 'parallel', 'star']) {
+            include "textures/item/${pattern}_label_top.png", "textures/item/${pattern}_label_bottom.png"
+        }
+        include 'textures/item/gold_label.png'
+        include 'models/item/music_label.json', 'models/item/complex_music_label.json'
+        include 'textures/item/music_label_top.png', 'textures/item/music_label_bottom.png'
+        include 'textures/gui/edit_music_label.png', 'textures/gui/label.png'
+    }
     from('../LICENSE') { into 'META-INF'; rename { 'LICENSE_RE-ETCHED' } }
     from('../THIRD_PARTY_NOTICES.md') { into 'META-INF' }
 }

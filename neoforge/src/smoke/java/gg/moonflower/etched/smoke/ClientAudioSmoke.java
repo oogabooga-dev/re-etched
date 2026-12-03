@@ -40,13 +40,14 @@ public final class ClientAudioSmoke {
         Minecraft client = Minecraft.getInstance();
         if (finished || !(client.screen instanceof TitleScreen) || client.getOverlay() != null) return;
         if (current == null) {
+            DiscModelSmoke.run(client);
             start(client, "mono.mp3");
         } else if (current.playing) {
             client.getSoundManager().stop(current);
             if (current.file.equals("mono.mp3")) {
                 start(client, "tone.aac");
             } else {
-                InstalledJarSmoke.pass("MP3 and AAC-LC on playing OpenAL channels");
+                InstalledJarSmoke.pass("label editors, models and tints; blank and six disc models/tints; MP3 and AAC-LC on playing OpenAL channels");
                 finished = true;
                 client.stop();
             }

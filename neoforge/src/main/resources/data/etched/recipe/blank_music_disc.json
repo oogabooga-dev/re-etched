@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "tag": "c:music_discs"
+  },
+  "result": {
+    "id": "etched:blank_music_disc"
+  },
+  "experience": 0.2,
+  "cookingtime": 200
+}
