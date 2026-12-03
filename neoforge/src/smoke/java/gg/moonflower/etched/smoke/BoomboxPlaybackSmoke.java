@@ -1,0 +1,218 @@
+package gg.moonflower.etched.smoke;
+
+import gg.moonflower.etched.common.item.AlbumCoverItem;
+import gg.moonflower.etched.common.item.BoomboxItem;
+import gg.moonflower.etched.neoforge.Etched;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.EntityBoundSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.sound.PlayStreamingSourceEvent;
+
+@EventBusSubscriber(modid = "etched_smoke", value = Dist.CLIENT)
+public final class BoomboxPlaybackSmoke {
+    private static final String CAT = "minecraft:music_disc.cat";
+    private static final String THIRTEEN = "minecraft:music_disc.13";
+    private static final List<String> expected = List.of(CAT, THIRTEEN, TableWorldSmoke.INTRO, TableWorldSmoke.OUTRO,
+            TableWorldSmoke.INTRO, CAT, CAT, CAT, CAT);
+    private static final List<SoundInstance> starts = new CopyOnWriteArrayList<>();
+    private enum Step { PREPARE, HAND, MOVED, OFF_HAND, ALBUM_LOOP, REPLACED, BAG, DROP, MOVING_DROP, PICKUP, PAUSED, EXIT }
+    private static Step step = Step.PREPARE;
+    private static CompletableFuture<Void> pending;
+    private static volatile boolean observing;
+    private static int ticks;
+    private static int dropId;
+    private static UUID dropUuid;
+    private static double movedX;
+
+    @SubscribeEvent
+    public static void onStreamingSource(PlayStreamingSourceEvent event) {
+        var sound = event.getSound();
+        if (observing && sound instanceof EntityBoundSoundInstance && sound.getSource() == SoundSource.RECORDS
+                && event.getChannel().playing()) starts.add(sound);
+    }
+
+    static boolean tick(Minecraft game) {
+        if (++ticks > 400) throw new AssertionError("Boombox playback timed out at " + step + " with " + starts);
+        if (pending != null) {
+            if (!pending.isDone()) return false;
+            pending.join();
+            pending = null;
+        }
+        var observed = starts.stream().map(sound -> sound.getLocation().toString()).toList();
+        if (observed.size() > expected.size() || !observed.equals(expected.subList(0, observed.size()))) {
+            throw new AssertionError("Wrong boombox tracks at " + step + ": " + observed);
+        }
+        switch (step) {
+            case PREPARE -> {
+                observing = true;
+                mutate(game, owner -> {
+                    var inv = owner.getInventory();
+                    inv.clearContent();
+                    owner.setItemInHand(InteractionHand.MAIN_HAND, box(Items.MUSIC_DISC_CAT.getDefaultInstance()));
+                    owner.setItemInHand(InteractionHand.OFF_HAND, box(Items.MUSIC_DISC_13.getDefaultInstance()));
+                    inv.setItem(12, box(Items.MUSIC_DISC_13.getDefaultInstance()));
+                    var cover = Etched.ALBUM_COVER.toStack();
+                    AlbumCoverItem.setRecords(cover, List.of(TableWorldSmoke.multiTrackDisc(owner.serverLevel(), false)));
+                    inv.setItem(22, box(cover));
+                });
+                step = Step.HAND;
+            }
+            case HAND -> {
+                if (!at(game, 0, game.player)) return false;
+                mutate(game, owner -> {
+                    var pos = owner.blockPosition().east(3);
+                    owner.serverLevel().setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+                    movedX = pos.getX() + 0.5;
+                    owner.teleportTo(owner.serverLevel(), movedX, pos.getY(), pos.getZ() + 0.5, 0, 0);
+                });
+                step = Step.MOVED;
+            }
+            case MOVED -> {
+                if (Math.abs(game.player.getX() - movedX) > 0.01 || !at(game, 0, game.player)) return false;
+                mutate(game, BoomboxPlaybackSmoke::toggleMain);
+                step = Step.OFF_HAND;
+            }
+            case OFF_HAND -> {
+                if (!at(game, 1, game.player)) return false;
+                mutate(game, owner -> owner.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY));
+                step = Step.ALBUM_LOOP;
+            }
+            case ALBUM_LOOP -> {
+                if (observed.size() < 5) return false;
+                mutate(game, owner -> {
+                    var inv = owner.getInventory();
+                    inv.setItem(12, ItemStack.EMPTY);
+                    var box = inv.removeItemNoUpdate(22);
+                    BoomboxItem.setRecord(box, Items.MUSIC_DISC_CAT.getDefaultInstance());
+                    owner.setItemInHand(InteractionHand.MAIN_HAND, box);
+                });
+                step = Step.REPLACED;
+            }
+            case REPLACED -> {
+                if (!at(game, 5, game.player)) return false;
+                mutate(game, owner -> {
+                    var inv = owner.getInventory();
+                    inv.setItem(30, inv.removeItemNoUpdate(inv.selected));
+                });
+                step = Step.BAG;
+            }
+            case BAG -> {
+                if (!game.player.getMainHandItem().isEmpty() || ticks < 25 || !at(game, 5, game.player)) return false;
+                mutate(game, owner -> {
+                    var item = owner.drop(owner.getInventory().removeItemNoUpdate(30), false);
+                    if (item == null) throw new AssertionError("Drop failed");
+                    item.setNeverPickUp();
+                    item.setNoGravity(true);
+                    item.setDeltaMovement(Vec3.ZERO);
+                    item.teleportTo(owner.getX() + 2, owner.getY() + 1, owner.getZ());
+                    dropId = item.getId();
+                    dropUuid = item.getUUID();
+                });
+                step = Step.DROP;
+            }
+            case DROP -> {
+                var item = game.level.getEntity(dropId);
+                if (!at(game, 6, item) || game.getSoundManager().isActive(starts.get(5))) return false;
+                mutate(game, owner -> {
+                    var dropped = dropped(owner);
+                    movedX = dropped.getX() + 3;
+                    dropped.teleportTo(movedX, dropped.getY(), dropped.getZ());
+                });
+                step = Step.MOVING_DROP;
+            }
+            case MOVING_DROP -> {
+                var item = game.level.getEntity(dropId);
+                if (item == null || Math.abs(item.getX() - movedX) > 0.02 || !at(game, 6, item)) return false;
+                mutate(game, owner -> {
+                    var dropped = dropped(owner);
+                    dropped.setNoPickUpDelay();
+                    dropped.playerTouch(owner);
+                    if (!dropped.isRemoved()) throw new AssertionError("Pickup failed");
+                });
+                step = Step.PICKUP;
+            }
+            case PICKUP -> {
+                if (!at(game, 7, game.player) || game.level.getEntity(dropId) != null || game.getSoundManager().isActive(starts.get(6))) return false;
+                mutate(game, owner -> {
+                    var inv = owner.getInventory();
+                    int slot = inv.findSlotMatchingItem(box(Items.MUSIC_DISC_CAT.getDefaultInstance()));
+                    if (slot < 0) throw new AssertionError("Picked-up boombox missing");
+                    owner.setItemInHand(InteractionHand.MAIN_HAND, inv.removeItemNoUpdate(slot));
+                    toggleMain(owner);
+                });
+                step = Step.PAUSED;
+            }
+            case PAUSED -> {
+                if (!BoomboxItem.isPaused(game.player.getMainHandItem()) || ticks < 30
+                        || starts.stream().anyMatch(game.getSoundManager()::isActive)) return false;
+                mutate(game, BoomboxPlaybackSmoke::toggleMain);
+                step = Step.EXIT;
+            }
+            case EXIT -> {
+                if (!at(game, 8, game.player)) return false;
+                observing = false;
+                game.level.disconnect();
+                game.disconnect();
+                if (game.level != null || starts.stream().anyMatch(game.getSoundManager()::isActive)) {
+                    throw new AssertionError("Boombox sound survived leaving world");
+                }
+                return true;
+            }
+        }
+        ticks = 0;
+        return false;
+    }
+
+    private static boolean at(Minecraft game, int index, Entity entity) {
+        if (entity == null || starts.size() <= index) return false;
+        var sound = starts.get(index);
+        return game.getSoundManager().isActive(sound)
+                && entity.distanceToSqr(sound.getX(), sound.getY(), sound.getZ()) < 0.001;
+    }
+
+    private static void mutate(Minecraft game, Consumer<ServerPlayer> action) {
+        var server = game.getSingleplayerServer();
+        var id = game.player.getUUID();
+        pending = server.submit(() -> {
+            var owner = server.getPlayerList().getPlayer(id);
+            action.accept(owner);
+            owner.inventoryMenu.broadcastChanges();
+        });
+    }
+
+    private static ItemStack box(ItemStack record) {
+        var box = Etched.BOOMBOX.toStack();
+        BoomboxItem.setRecord(box, record);
+        return box;
+    }
+
+    private static void toggleMain(ServerPlayer owner) {
+        owner.setShiftKeyDown(true);
+        try {
+            owner.getMainHandItem().use(owner.level(), owner, InteractionHand.MAIN_HAND);
+        } finally {
+            owner.setShiftKeyDown(false);
+        }
+    }
+
+    private static ItemEntity dropped(ServerPlayer owner) {
+        return (ItemEntity)owner.serverLevel().getEntity(dropUuid);
+    }
+}

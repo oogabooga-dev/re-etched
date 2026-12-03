@@ -2,6 +2,7 @@ package gg.moonflower.etched.neoforge;
 
 import gg.moonflower.etched.common.network.play.PlayLocalRecordPacket;
 import net.minecraft.client.Minecraft;
+import gg.moonflower.etched.client.BoomboxPlayback;
 import gg.moonflower.etched.client.LocalAlbumPlayback;
 import gg.moonflower.etched.client.AlbumJukeboxPlayback;
 import net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent;
@@ -29,6 +30,7 @@ public final class DiscClient {
     public static void soundEngineReloaded(SoundEngineLoadEvent event) {
         var game = Minecraft.getInstance();
         if (game != null) game.execute(() -> {
+            BoomboxPlayback.clear();
             LocalAlbumPlayback.clear();
             AlbumJukeboxPlayback.soundReloaded();
         });

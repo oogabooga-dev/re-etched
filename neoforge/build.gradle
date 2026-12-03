@@ -17,6 +17,7 @@ for (name in ['RadioAudioStream', 'AbstractRadioAudioStream', 'RadioMp3AudioStre
               'RadioAacAudioStream', 'RadioMonoAudioStream']) {
     sharedAudio.include streamPackage + name + '.java'
 }
+sharedAudio.include 'gg/moonflower/etched/api/sound/stream/MonoWrapper.java'
 sourceSets.main.java.source(sharedAudio)
 sourceSets.test.java {
     srcDir '../src/test/java'
