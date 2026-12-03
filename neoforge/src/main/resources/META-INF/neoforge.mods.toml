@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="GPL-3.0-only for project code; see META-INF/LICENSE_RE-ETCHED and META-INF/THIRD_PARTY_NOTICES.md"
+issueTrackerURL="https://github.com/oogabooga-dev/re-etched/issues"
+
+[[mods]]
+modId="etched"
+version="${mod_version}"
+displayName="Re-Etched"
+description="Development build of the Re-Etched 4.x port to NeoForge."
+logoFile="re-etched.logo.png"
+authors="Moonflower Studio (original); oogabooga-dev (Re-Etched fork)"
+credits="Ocelot, Jackson, Farcr (Art), AstraZoey (Sound Design)"
+
+[[dependencies.etched]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+side="BOTH"
+
+[[dependencies.etched]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.268,21.2)"
+side="BOTH"

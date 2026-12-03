@@ -1,0 +1,130 @@
+plugins {
+    id 'net.neoforged.moddev' version '2.0.149'
+    id 'com.gradleup.shadow' version '8.3.8'
+}
+
+group = 'io.github.oogaboogadev'
+version = mod_version
+base.archivesName = 're-etched-neoforge-1.21.1'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+repositories { mavenCentral() }
+
+// Compile the original decoders directly while the game-facing 4.x code is ported.
+def streamPackage = 'gg/moonflower/etched/client/radio/stream/'
+def sharedAudio = objects.sourceDirectorySet('sharedAudio', '4.x audio streams')
+sharedAudio.srcDir '../src/main/java'
+for (name in ['RadioAudioStream', 'AbstractRadioAudioStream', 'RadioMp3AudioStream',
+              'RadioAacAudioStream', 'RadioMonoAudioStream']) {
+    sharedAudio.include streamPackage + name + '.java'
+}
+sourceSets.main.java.source(sharedAudio)
+sourceSets.test.java {
+    srcDir '../src/test/java'
+    include streamPackage + 'RadioMp3AudioStreamTest.java', streamPackage + 'RadioMonoAudioStreamTest.java'
+}
+sourceSets.test.resources.srcDir '../src/test/resources'
+sourceSets { smoke }
+sourceSets.smoke.compileClasspath += sourceSets.main.output
+tasks.named('processSmokeResources') {
+    from('../src/test/resources/gg/moonflower/etched/client/radio/audio/mono.mp3') { into 'audio' }
+}
+
+neoForge {
+    version = neo_version
+    addModdingDependenciesTo sourceSets.smoke
+    mods {
+        etched { sourceSet sourceSets.main }
+        etched_smoke { sourceSet sourceSets.smoke }
+    }
+    unitTest {
+        enable()
+        testedMod = mods.etched
+        loadedMods = [mods.etched]
+    }
+    runs {
+        clientSmoke { client() }
+        serverSmoke { server(); programArgument '--nogui' }
+        configureEach {
+            sourceSet = sourceSets.smoke
+            loadedMods = [mods.etched_smoke]
+            gameDirectory = layout.buildDirectory.dir("smoke/" + name)
+        }
+    }
+}
+configurations { codecs }
+configurations.implementation.extendsFrom configurations.codecs
+dependencies {
+    codecs 'javazoom:jlayer:1.0.1'
+    codecs 'de.sfuhrm:jaad:0.8.7'
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+test { useJUnitPlatform() }
+
+processResources {
+    inputs.property 'mod_version', project.version
+    filesMatching('META-INF/neoforge.mods.toml') { expand mod_version: project.version }
+    from('../src/main/resources') { include 'META-INF/licenses/**', 're-etched.logo.png' }
+    from('../LICENSE') { into 'META-INF'; rename { 'LICENSE_RE-ETCHED' } }
+    from('../THIRD_PARTY_NOTICES.md') { into 'META-INF' }
+}
+
+def expectedCodecs = [
+    'jlayer-1.0.1.jar': '850508c837454a1b06017c32a36876fae516de1e89a829f725fee1e6dcc52000',
+    'jaad-0.8.7.jar': 'f6a179169c390e939d737435268406ff6d681af6c6e50a219ce473318174037f'
+]
+def verifyCodecs = tasks.register('verifyCodecs') {
+    inputs.files configurations.codecs
+    doLast {
+        def hashes = configurations.codecs.files.collectEntries { file ->
+            def digest = java.security.MessageDigest.getInstance('SHA-256').digest(file.bytes)
+            [(file.name): HexFormat.of().formatHex(digest)]
+        }
+        if (hashes != expectedCodecs) throw new GradleException('Audio library SHA-256 mismatch')
+    }
+}
+jar { archiveClassifier = 'dev' }
+shadowJar {
+    dependsOn verifyCodecs
+    configurations = [project.configurations.codecs]
+    archiveClassifier = ''
+    relocate 'javazoom', 'gg.moonflower.etched.javazoom'
+    relocate 'net.sourceforge.jaad', 'gg.moonflower.etched.jaad'
+    exclude 'META-INF/services/javax.sound.sampled.spi.*'
+}
+assemble.dependsOn shadowJar
+
+// FML discovers the production mod only from mods/. The fixture is a separate mod.
+['clientSmoke', 'serverSmoke'].each { name ->
+    def runDir = layout.buildDirectory.dir("smoke/" + name)
+    def stage = tasks.register("stage" + name.capitalize(), Sync) {
+        from shadowJar
+        into runDir.map { it.dir('mods') }
+    }
+    tasks.named("run" + name.capitalize()) {
+        dependsOn stage
+        timeout = Duration.ofMinutes(8)
+        doFirst {
+            def dir = runDir.get().asFile
+            project.delete(new File(dir, 'result.txt'))
+            if (name == 'serverSmoke') {
+                new File(dir, 'eula.txt').text = 'eula=true\n'
+                new File(dir, 'server.properties').text = 'server-ip=127.0.0.1\nserver-port=0\nview-distance=2\nsimulation-distance=2\n'
+            } else {
+                new File(dir, 'options.txt').text = 'onboardAccessibility:false\nnarrator:0\npauseOnLostFocus:false\nrenderDistance:3\nsimulationDistance:5\n'
+                // The early splash can time out handing its GL window to Minecraft on X11.
+                new File(dir, 'config').mkdirs()
+                new File(dir, 'config/fml.toml').text = 'earlyWindowControl = false\n'
+            }
+        }
+        doLast {
+            def result = new File(runDir.get().asFile, 'result.txt')
+            if (!result.isFile() || !result.text.startsWith('PASS ')) {
+                throw new GradleException('Missing smoke check result in ' + result)
+            }
+            logger.lifecycle(result.text.trim())
+        }
+    }
+}
+
