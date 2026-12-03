@@ -4,7 +4,7 @@ import java.net.URI;
 import java.util.Objects;
 
 /**
- * A GET request whose headers are controlled by the radio transport.
+ * An HTTP request whose headers are controlled by the radio transport.
  */
 public record RadioHttpRequest(URI uri, Purpose purpose, int maxRedirects) {
 
@@ -33,6 +33,7 @@ public record RadioHttpRequest(URI uri, Purpose purpose, int maxRedirects) {
     }
 
     public enum Purpose {
+        METADATA,
         RESOURCE,
         AUDIO
     }

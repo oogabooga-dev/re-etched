@@ -48,7 +48,13 @@ public final class RadioSoundInstance extends AbstractTickableSoundInstance impl
     public RadioSoundInstance(RadioKey key, long generation, RadioAudioStream stream,
                               RadioCancellation cancellation, float volume,
                               int attenuationDistance, Runnable streamHandedOff, Runnable soundStopped) {
-        super(EVENT, SoundSource.RECORDS, SoundInstance.createUnseededRandom());
+        this(EVENT, key, generation, stream, cancellation, volume, attenuationDistance, streamHandedOff, soundStopped);
+    }
+
+    public RadioSoundInstance(SoundEvent event, RadioKey key, long generation, RadioAudioStream stream,
+                              RadioCancellation cancellation, float volume,
+                              int attenuationDistance, Runnable streamHandedOff, Runnable soundStopped) {
+        super(event, SoundSource.RECORDS, SoundInstance.createUnseededRandom());
         this.key = Objects.requireNonNull(key, "key");
         this.generation = generation;
         this.stream = Objects.requireNonNull(stream, "stream");

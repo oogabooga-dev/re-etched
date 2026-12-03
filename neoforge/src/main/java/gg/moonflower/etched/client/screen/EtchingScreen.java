@@ -83,7 +83,7 @@ public class EtchingScreen extends AbstractContainerScreen<EtchingMenu> implemen
             if (this.urlTicks <= 0 && !Objects.equals(this.oldUrl, this.url.getValue())) {
                 this.oldUrl = this.url.getValue();
                 PacketDistributor.sendToServer(new EtchLocalSoundPacket(this.menu.containerId,
-                        EtchingMenu.localSound(this.oldUrl) == null ? "" : this.oldUrl));
+                        EtchingMenu.validSource(this.oldUrl) ? this.oldUrl : ""));
             }
         }
     }
@@ -134,7 +134,7 @@ public class EtchingScreen extends AbstractContainerScreen<EtchingMenu> implemen
         } else if (!isEtched && this.discStack.isEmpty() && !this.labelStack.isEmpty()) {
             reasonLines.add(CANNOT_CREATE.getVisualOrderText());
             reasonLines.add(CANNOT_CREATE_MISSING_DISC.getVisualOrderText());
-        } else if (!this.url.getValue().isEmpty() && EtchingMenu.localSound(this.url.getValue()) == null) {
+        } else if (!this.url.getValue().isEmpty() && !EtchingMenu.validSource(this.url.getValue())) {
             reasonLines.add(INVALID_URL.getVisualOrderText());
         }
 
@@ -147,7 +147,7 @@ public class EtchingScreen extends AbstractContainerScreen<EtchingMenu> implemen
     protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
 
         guiGraphics.blit(TEXTURE, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight);
-        if ((!this.url.getValue().isEmpty() && EtchingMenu.localSound(this.url.getValue()) == null) || (this.discStack.getItem() != Etched.ETCHED_MUSIC_DISC.get() && ((!this.discStack.isEmpty() && this.labelStack.isEmpty()) || (this.discStack.isEmpty() && !this.labelStack.isEmpty())))) {
+        if ((!this.url.getValue().isEmpty() && !EtchingMenu.validSource(this.url.getValue())) || (this.discStack.getItem() != Etched.ETCHED_MUSIC_DISC.get() && ((!this.discStack.isEmpty() && this.labelStack.isEmpty()) || (this.discStack.isEmpty() && !this.labelStack.isEmpty())))) {
             guiGraphics.blit(TEXTURE, this.leftPos + 83, this.topPos + 44, 0, 226, 27, 17);
         }
 

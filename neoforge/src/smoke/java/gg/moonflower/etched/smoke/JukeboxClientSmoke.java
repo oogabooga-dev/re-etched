@@ -37,7 +37,7 @@ public final class JukeboxClientSmoke {
     private static final String CAT = "minecraft:music_disc.cat";
     private static final String THIRTEEN = "minecraft:music_disc.13";
     private enum Sample {
-        TABLE(THIRTEEN), PACK("etched_smoke:pack_track"), VANILLA(CAT),
+        TABLE(THIRTEEN), REMOTE_PENDING(), REMOTE_PLAY("etched:record_stream"), PACK("etched_smoke:pack_track"), VANILLA(CAT),
         DISC_END(INTRO, OUTRO), DISC_EJECT(INTRO, CAT),
         ADVANCE(INTRO, CAT), HOPPER(INTRO, CAT), EARLY_EJECTION(THIRTEEN), NATURAL_END(INTRO, OUTRO, INTRO);
 
@@ -105,6 +105,12 @@ public final class JukeboxClientSmoke {
                 step = Step.PLAYING;
             }
             case PLAYING -> {
+                if (sample == Sample.REMOTE_PENDING) {
+                    Mp3DiscFixture.finished();
+                    if (!Mp3DiscFixture.pendingOpen || !game.level.getBlockState(POS).getValue(JukeboxBlock.HAS_RECORD)) return false;
+                    step = Step.EJECT;
+                    return false;
+                }
                 if (starts.size() < sample.expectedStarts.size() || !player.getMainHandItem().isEmpty() || !game.level.getBlockState(POS).getValue(JukeboxBlock.HAS_RECORD)) return false;
                 if (sample.waitsForEnd()) {
                     if (game.getSoundManager().isActive(starts.getLast())) return false;
@@ -128,11 +134,15 @@ public final class JukeboxClientSmoke {
                 step = Step.EJECT;
             }
             case EJECT -> {
-                if (!sample.waitsForEnd() && !game.getSoundManager().isActive(starts.getLast())) throw new AssertionError("Song stopped before ejection");
+                if (sample != Sample.REMOTE_PENDING && !sample.waitsForEnd() && !game.getSoundManager().isActive(starts.getLast())) throw new AssertionError("Song stopped before ejection");
                 click(game);
                 step = Step.STOPPED;
             }
             case STOPPED -> {
+                if (sample == Sample.REMOTE_PENDING || sample == Sample.REMOTE_PLAY) {
+                    boolean finished = Mp3DiscFixture.finished();
+                    if (!Mp3DiscFixture.pendingClosed || sample == Sample.REMOTE_PLAY && !finished) return false;
+                }
                 if (game.level.getBlockState(POS).getValue(JukeboxBlock.HAS_RECORD) || starts.stream().anyMatch(game.getSoundManager()::isActive)) return false;
                 serverCheck = server.submit(() -> storeEjected(server.getPlayerList().getPlayer(id)));
                 step = Step.RETURN;
@@ -165,6 +175,8 @@ public final class JukeboxClientSmoke {
             }
             level.setBlockAndUpdate(POS, Blocks.JUKEBOX.defaultBlockState());
             expected = barrel.removeItem(8, 1);
+        } else if (sample == Sample.REMOTE_PENDING || sample == Sample.REMOTE_PLAY) {
+            expected = barrel.removeItem(TableWorldSmoke.REMOTE_SLOT, 1);
         } else if (sample == Sample.PACK) {
             if (BuiltInRegistries.SOUND_EVENT.containsKey(ResourceLocation.parse(sample.expectedStarts.getFirst()))) {
                 throw new AssertionError("Pack-only fixture unexpectedly registered a server sound");
@@ -230,6 +242,9 @@ public final class JukeboxClientSmoke {
         if (sample == Sample.TABLE) {
             TableWorldSmoke.barrel(level).setItem(8, returned);
             TableWorldSmoke.checkSavedRecording(level);
+        } else if (sample == Sample.REMOTE_PENDING || sample == Sample.REMOTE_PLAY) {
+            TableWorldSmoke.barrel(level).setItem(TableWorldSmoke.REMOTE_SLOT, returned);
+            TableWorldSmoke.checkRemoteDisc(level);
         } else if (sample == Sample.DISC_EJECT) {
             TableWorldSmoke.barrel(level).setItem(TableWorldSmoke.EJECTED_MULTI_DISC_SLOT, returned);
             TableWorldSmoke.checkSavedMultiTrackDisc(level);

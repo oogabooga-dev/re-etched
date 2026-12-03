@@ -38,6 +38,7 @@ public final class InstalledJarSmoke {
             if (Boolean.getBoolean("etched.smoke.tableReopen")) {
                 RadioWorldSmoke.checkSaved(event.getServer().overworld(), RadioWorldSmoke.SECOND);
                 TableWorldSmoke.checkSavedRecording(event.getServer().overworld());
+                TableWorldSmoke.checkRemoteDisc(event.getServer().overworld());
                 TableWorldSmoke.checkSavedMultiTrackDisc(event.getServer().overworld());
                 AlbumMenuWorldSmoke.checkSaved(event.getServer().overworld());
                 BoomboxWorldSmoke.checkMenuWorld(event.getServer().overworld());

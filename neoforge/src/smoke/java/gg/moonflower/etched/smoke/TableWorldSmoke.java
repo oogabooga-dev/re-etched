@@ -7,6 +7,8 @@ import gg.moonflower.etched.neoforge.Etched;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -63,7 +65,7 @@ final class TableWorldSmoke {
         player.getInventory().setItem(5, barrel.getItem(BoomboxWorldSmoke.BARREL_SLOT).copy());
     }
 
-    static void storeResult(ServerPlayer player) {
+    static void storeResult(ServerPlayer player, boolean remote) {
         check(player.containerMenu.getSlot(0).getItem().isEmpty() && player.containerMenu.getSlot(1).getItem().isEmpty()
                 && player.containerMenu.getSlot(2).getItem().isEmpty(), "inputs consumed and output cleared");
         var barrel = barrel(player.serverLevel());
@@ -71,7 +73,18 @@ final class TableWorldSmoke {
         int slot = 0;
         while (slot < inv.items.size() && !inv.getItem(slot).is(Etched.ETCHED_MUSIC_DISC.get())) slot++;
         check(slot < inv.items.size(), "disc in server inventory");
-        barrel.setItem(8, inv.removeItemNoUpdate(slot));
+        var result = inv.removeItemNoUpdate(slot);
+        if (remote) {
+            var url = Mp3DiscFixture.base + Mp3DiscFixture.PATH;
+            check(Etched.ETCHED_MUSIC_DISC.get().singleRemoteTrack(result).orElseThrow().url().equals(url), "saved URL");
+            var reference = Items.PAPER.getDefaultInstance();
+            reference.set(DataComponents.CUSTOM_NAME, Component.literal(url));
+            barrel.setItem(20, reference);
+            barrel.setItem(REMOTE_SLOT, result);
+            checkRemoteDisc(player.serverLevel());
+        } else {
+            barrel.setItem(8, result);
+        }
         barrel.setChanged();
         checkSavedRecording(player.serverLevel());
     }
@@ -89,6 +102,17 @@ final class TableWorldSmoke {
                 && EtchedMusicDiscItem.getDiscColor(result) == Etched.BLANK_MUSIC_DISC.get().getColor(barrel.getItem(1))
                 && EtchedMusicDiscItem.getLabelPrimaryColor(result) == ComplexMusicLabelItem.getPrimaryColor(label)
                 && EtchedMusicDiscItem.getLabelSecondaryColor(result) == ComplexMusicLabelItem.getSecondaryColor(label), "disc appearance");
+    }
+
+    static final int REMOTE_SLOT = 19;
+
+    static void checkRemoteDisc(ServerLevel level) {
+        var barrel = barrel(level);
+        var reference = barrel.getItem(20).get(DataComponents.CUSTOM_NAME);
+        var disc = barrel.getItem(REMOTE_SLOT);
+        var track = Etched.ETCHED_MUSIC_DISC.get().singleRemoteTrack(disc).orElseThrow();
+        check(reference != null && reference.getString().equals(track.url()) && track.url().endsWith(Mp3DiscFixture.PATH)
+                && track.artist().equals("Автор A") && track.title().getString().equals("Название A"), "reopened MP3 recording");
     }
 
     static final int EJECTED_MULTI_DISC_SLOT = 17;

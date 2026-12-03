@@ -1,5 +1,6 @@
 package gg.moonflower.etched.api.record;
 
+import gg.moonflower.etched.common.radio.RadioUrlValidator;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.chat.ComponentSerialization;
@@ -60,7 +61,7 @@ public record TrackData(String url, String artist, Component title) {
         }
         try {
             String scheme = new URI(url).getScheme();
-            return "http".equals(scheme) || "https".equals(scheme);
+            return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
         } catch (URISyntaxException e) {
             return false;
         }
@@ -93,6 +94,12 @@ public record TrackData(String url, String artist, Component title) {
         if (!isLocalSound(value)) return null;
         ResourceLocation id = ResourceLocation.tryParse(value);
         return id == null || id.getPath().isEmpty() ? null : id;
+    }
+
+    @Nullable
+    public static String remoteUrl(@Nullable String value) {
+        var result = RadioUrlValidator.validate(value);
+        return result.valid() && !result.normalized().isEmpty() ? result.normalized() : null;
     }
 
     public CompoundTag save(CompoundTag nbt) {

@@ -2,6 +2,8 @@ package gg.moonflower.etched.common.menu;
 
 import com.mojang.datafixers.util.Pair;
 import gg.moonflower.etched.api.record.TrackData;
+import gg.moonflower.etched.client.radio.RadioCancellation;
+import net.minecraft.network.chat.Component;
 import gg.moonflower.etched.common.item.*;
 import gg.moonflower.etched.neoforge.Etched;
 import net.minecraft.resources.ResourceLocation;
@@ -29,6 +31,9 @@ public class EtchingMenu extends AbstractContainerMenu {
     private final Container input;
     private final Player player;
     private String url;
+    private String checkedUrl;
+    private RadioCancellation check;
+    private boolean accepted;
     private long lastSoundTime;
 
     public EtchingMenu(int id, Inventory inventory) {
@@ -114,6 +119,7 @@ public class EtchingMenu extends AbstractContainerMenu {
 
     @Override
     public void removed(Player player) {
+        cancelCheck();
         super.removed(player);
         this.access.execute((level, pos) -> this.clearContainer(player, this.input));
     }
@@ -187,29 +193,38 @@ public class EtchingMenu extends AbstractContainerMenu {
         if (player.level().isClientSide()) return;
         ItemStack disc = discSlot.getItem();
         ItemStack label = labelSlot.getItem();
-        ItemStack output = localResult(disc, label);
+        ItemStack output = recordingResult(disc, label);
         resultSlot.set(ItemStack.matches(output, disc) ? ItemStack.EMPTY : output);
     }
 
-    private ItemStack localResult(ItemStack disc, ItemStack label) {
+    private ItemStack recordingResult(ItemStack disc, ItemStack label) {
         boolean recorded = disc.is(Etched.ETCHED_MUSIC_DISC.get());
-        if (!recorded && (!disc.is(Etched.BLANK_MUSIC_DISC.get()) || label.isEmpty())) return ItemStack.EMPTY;
+        if (!recorded && (!disc.is(Etched.BLANK_MUSIC_DISC.get()) || label.isEmpty())) {
+            cancelCheck();
+            return ItemStack.EMPTY;
+        }
         TrackData original = Etched.ETCHED_MUSIC_DISC.get().getAlbum(disc).orElse(TrackData.EMPTY);
         String requested = url == null ? original.url() : url;
         ResourceLocation sound = localSound(requested);
-        if (sound == null) return ItemStack.EMPTY;
+        String remote = sound == null ? TrackData.remoteUrl(requested) : null;
+        if (!Objects.equals(checkedUrl, remote)) {
+            cancelCheck();
+            if (remote != null) startCheck(remote);
+        }
+        if (sound == null && (remote == null || !accepted)) return ItemStack.EMPTY;
 
         ItemStack output = Etched.ETCHED_MUSIC_DISC.toStack();
-        TrackData[] tracks = Etched.ETCHED_MUSIC_DISC.get().getMusic(disc).orElseGet(() -> new TrackData[]{TrackData.EMPTY});
+        TrackData[] tracks = Etched.ETCHED_MUSIC_DISC.get().getMusic(disc).filter(entries -> entries.length > 0).orElseGet(() -> new TrackData[]{TrackData.EMPTY});
         if (tracks.length == 1 && !label.isEmpty()) {
             tracks[0] = tracks[0].withArtist(SimpleMusicLabelItem.getAuthor(label)).withTitle(SimpleMusicLabelItem.getTitle(label));
         }
+        if (remote != null) tracks = new TrackData[]{tracks[0]};
         for (int i = 0; i < tracks.length; i++) {
             TrackData track = tracks[i];
             if (track.artist().equals(TrackData.EMPTY.artist())) {
                 track = track.withArtist(SimpleMusicLabelItem.getAuthor(label));
             }
-            tracks[i] = track.withUrl(sound.toString());
+            tracks[i] = track.withUrl(sound != null ? sound.toString() : remote);
         }
         EtchedMusicDiscItem.setMusic(output, tracks);
 
@@ -225,6 +240,31 @@ public class EtchingMenu extends AbstractContainerMenu {
         EtchedMusicDiscItem.setColor(output, body, primary, secondary);
         EtchedMusicDiscItem.setPattern(output, EtchedMusicDiscItem.LabelPattern.values()[labelIndex.get()]);
         return output;
+    }
+
+    private void startCheck(String remote) {
+        checkedUrl = remote;
+        var pending = new RadioCancellation();
+        check = pending;
+        DiscUrlCheck.check(remote, pending).whenCompleteAsync((valid, failure) -> {
+            if (check != pending || player.containerMenu != this || !stillValid(player)) return;
+            accepted = failure == null && Boolean.TRUE.equals(valid);
+            if (!accepted) player.displayClientMessage(Component.translatable("screen.etched.etching_table.error.invalid_url"), true);
+            setupResultSlot();
+            broadcastChanges();
+        }, player.getServer());
+    }
+
+    private void cancelCheck() {
+        var previous = check;
+        check = null;
+        checkedUrl = null;
+        accepted = false;
+        if (previous != null) previous.cancel();
+    }
+
+    public static boolean validSource(String value) {
+        return localSound(value) != null || TrackData.remoteUrl(value) != null;
     }
 
     public static ResourceLocation localSound(String value) {

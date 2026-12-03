@@ -2,12 +2,15 @@ package gg.moonflower.etched.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import gg.moonflower.etched.api.record.TrackData;
 import gg.moonflower.etched.common.item.AlbumCoverItem;
 import gg.moonflower.etched.common.item.EtchedMusicDiscItem;
 import gg.moonflower.etched.common.item.LocalRecordPlayback;
 import gg.moonflower.etched.common.network.play.PlayLocalAlbumPacket;
 import gg.moonflower.etched.common.network.play.PlayLocalRecordPacket;
+import gg.moonflower.etched.common.network.play.PlayRemoteRecordPacket;
 import java.util.Optional;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -52,7 +55,7 @@ abstract class JukeboxBlockEntityMixin {
         var stack = getTheItem();
         if (stack.has(DataComponents.JUKEBOX_PLAYABLE)) return;
         if (stack.getItem() instanceof AlbumCoverItem || stack.getItem() instanceof EtchedMusicDiscItem disc
-                && disc.localTracks(stack).findFirst().isPresent()) result.setReturnValue(15);
+                && (disc.localTracks(stack).findFirst().isPresent() || disc.singleRemoteTrack(stack).isPresent())) result.setReturnValue(15);
     }
 
     @WrapOperation(method = "setTheItem", at = @At(value = "INVOKE",
@@ -67,9 +70,15 @@ abstract class JukeboxBlockEntityMixin {
         // Vanilla's start event carries a registry index. An engraved sound can exist only in a client resource pack.
         player.setSongWithoutPlaying(song, 0);
         BlockPos pos = ((JukeboxBlockEntity)(Object)this).getBlockPos();
-        var payload = LocalRecordPlayback.usesQueue(stack)
-                ? new PlayLocalAlbumPacket(pos, LocalRecordPlayback.albumSongs(stack, server.registryAccess()).toList())
-                : new PlayLocalRecordPacket(pos, song.value());
+        CustomPacketPayload payload;
+        Optional<TrackData> remote = stack.getItem() instanceof EtchedMusicDiscItem disc ? disc.singleRemoteTrack(stack) : Optional.empty();
+        if (remote.isPresent()) {
+            payload = new PlayRemoteRecordPacket(pos, remote.get().url(), song.value().description());
+        } else if (LocalRecordPlayback.usesQueue(stack)) {
+            payload = new PlayLocalAlbumPacket(pos, LocalRecordPlayback.albumSongs(stack, server.registryAccess()).toList());
+        } else {
+            payload = new PlayLocalRecordPacket(pos, song.value());
+        }
         PacketDistributor.sendToPlayersNear(server, null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                 64, payload);
         onSongChanged();

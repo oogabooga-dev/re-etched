@@ -44,6 +44,12 @@ public class EtchedMusicDiscItem extends Item {
         return recording.localTracks().findFirst();
     }
 
+    public Optional<TrackData> singleRemoteTrack(ItemStack stack) {
+        var recording = stack.get(Etched.RECORDING.get());
+        if (recording == null || recording.entries().size() != 1) return Optional.empty();
+        return recording.album().filter(track -> TrackData.remoteUrl(track.url()) != null);
+    }
+
     public Stream<TrackData> localTracks(ItemStack stack) {
         var recording = stack.get(Etched.RECORDING.get());
         return recording == null ? Stream.empty() : recording.localTracks();

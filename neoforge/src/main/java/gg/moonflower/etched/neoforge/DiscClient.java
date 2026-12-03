@@ -1,5 +1,6 @@
 package gg.moonflower.etched.neoforge;
 
+import gg.moonflower.etched.client.RemoteRecordPlayback;
 import gg.moonflower.etched.common.network.play.PlayLocalRecordPacket;
 import net.minecraft.client.Minecraft;
 import gg.moonflower.etched.client.BoomboxPlayback;
@@ -34,6 +35,7 @@ public final class DiscClient {
     public static void soundEngineReloaded(SoundEngineLoadEvent event) {
         var game = Minecraft.getInstance();
         if (game != null) game.execute(() -> {
+            RemoteRecordPlayback.clear();
             BoomboxPlayback.clear();
             LocalAlbumPlayback.clear();
             AlbumJukeboxPlayback.soundReloaded();

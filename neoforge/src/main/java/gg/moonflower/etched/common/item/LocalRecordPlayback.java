@@ -21,6 +21,9 @@ import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import net.minecraft.world.level.gameevent.GameEvent;
 
 public final class LocalRecordPlayback {
+    public static final SoundEvent REMOTE_SOUND = SoundEvent.createVariableRangeEvent(
+            ResourceLocation.fromNamespaceAndPath("etched", "record_stream"));
+
     // Pack-only sounds have no server duration. Keep the 4.x playing state until ejection,
     // leaving room for the end padding in vanilla's integer tick counter.
     private static final float UNTIL_EJECTED = 100_000_000F;
@@ -57,6 +60,11 @@ public final class LocalRecordPlayback {
                     new JukeboxSong(first.soundEvent(), first.description(), UNTIL_EJECTED, 15));
         }
         if (!(stack.getItem() instanceof EtchedMusicDiscItem disc)) return Optional.empty();
+        var remote = disc.singleRemoteTrack(stack);
+        if (remote.isPresent()) {
+            return Optional.of(new JukeboxSong(Holder.direct(REMOTE_SOUND),
+                    remote.get().getDisplayName(), UNTIL_EJECTED, 15));
+        }
         return disc.singleLocalTrack(stack).map(track -> {
             var id = ResourceLocation.parse(track.url());
             float seconds = lookup.lookupOrThrow(Registries.JUKEBOX_SONG).listElements().map(Holder::value)

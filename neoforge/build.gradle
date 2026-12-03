@@ -26,7 +26,7 @@ sharedSources.include 'gg/moonflower/etched/client/radio/history/*.java',
 def radioPackage = 'gg/moonflower/etched/client/radio/'
 for (name in ['RadioPlaybackManager', 'RadioPlaybackEffects', 'RadioPlaybackState', 'RadioSession',
               'RadioConnectionScheduler', 'RadioReconnectController', 'RadioReconnectPolicy', 'RadioFailure',
-              'RadioCancellation', 'RadioResourceDisposer', 'RadioStatusMessages']) {
+              'RadioCancellation', 'RadioResourceDisposer', 'RadioStatusMessages', 'RecordStreamLoader']) {
     sharedSources.include radioPackage + name + '.java'
 }
 sharedSources.include radioPackage + 'net/*.java', radioPackage + 'stream/RadioPcmBuffer.java',
@@ -42,10 +42,7 @@ for (name in ['SoundCloudRadioSourceResolver', 'SoundCloudHlsSource', 'Fragmente
 sourceSets.main.java.source(sharedSources)
 sourceSets.test.java {
     srcDir '../src/test/java'
-    // Two shared SoundCloud tests exercise the decoder through the 4.x disc loader.
-    srcDir '../src/main/java'
-    include radioPackage + 'RecordStreamLoader.java'
-    for (name in ['RadioCancellationTest', 'RadioSessionTest', 'RadioReconnectPolicyTest', 'RadioConnectionSchedulerTest',
+    for (name in ['RecordStreamLoaderTest', 'RadioCancellationTest', 'RadioSessionTest', 'RadioReconnectPolicyTest', 'RadioConnectionSchedulerTest',
                   'RadioStatusMessagesTest', 'stream/IcyInputStreamTest', 'stream/RadioStreamPipelineTest',
                   'stream/RadioBufferedInputStreamTest', 'stream/RadioPcmBufferTest', 'net/RadioHttpTransportImplTest',
                   'net/TestHttpServer', 'net/DefaultRadioNetworkPolicyTest', 'net/DirectRadioSourceResolverOwnershipTest',
@@ -250,7 +247,7 @@ tasks.named('runTableClientSmoke') {
         clientConfig.text = '[Radio]\n"Allow Private Network Stations" = true\n'
         def config = layout.buildDirectory.file('smoke/tableClientSmoke/saves/table-test/serverconfig/etched-server.toml').get().asFile
         config.parentFile.mkdirs()
-        config.text = '["Album Cover"]\n"Use album cover menu" = true\n[Boombox]\n"Use boombox menu" = true\n'
+        config.text = '["Album Cover"]\n"Use album cover menu" = true\n[Boombox]\n"Use boombox menu" = true\n["Etching Table"]\n"Allow private media hosts" = true\n'
     }
 }
 def stageTableReopenWorld = tasks.register('stageTableReopenWorld', Sync) {

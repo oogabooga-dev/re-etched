@@ -161,7 +161,7 @@ public final class RadioHttpTransportImpl implements RadioHttpTransport {
             throws RadioTransportException {
         try {
             connection.setInstanceFollowRedirects(false);
-            connection.setRequestMethod("GET");
+            connection.setRequestMethod(purpose == RadioHttpRequest.Purpose.METADATA ? "HEAD" : "GET");
             connection.setDoInput(true);
             connection.setUseCaches(false);
             connection.setConnectTimeout(this.connectTimeoutMillis);

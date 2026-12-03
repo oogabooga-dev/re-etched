@@ -22,6 +22,7 @@ import gg.moonflower.etched.common.network.play.PlayLocalAlbumPacket;
 import gg.moonflower.etched.common.network.play.SelectAlbumTrackPacket;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import gg.moonflower.etched.common.network.play.PlayLocalRecordPacket;
+import gg.moonflower.etched.common.network.play.PlayRemoteRecordPacket;
 import gg.moonflower.etched.common.network.play.EtchLocalSoundPacket;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.sounds.SoundEvent;
@@ -125,6 +126,7 @@ public final class Etched {
 
     public static final ModConfigSpec.BooleanValue USE_BOOMBOX_MENU;
     public static final ModConfigSpec.BooleanValue USE_ALBUM_COVER_MENU;
+    public static final ModConfigSpec.BooleanValue ALLOW_PRIVATE_ETCHING_HOSTS;
     public static final ModConfigSpec.BooleanValue FORCE_STEREO;
     public static final ModConfigSpec.BooleanValue ALLOW_PRIVATE_NETWORK_STATIONS;
     private static final ModConfigSpec CLIENT_CONFIG;
@@ -138,6 +140,10 @@ public final class Etched {
         builder.push("Album Cover");
         USE_ALBUM_COVER_MENU = builder.comment("Open album covers with Use instead of inserting discs by right-clicking inventory slots.")
                 .define("Use album cover menu", false);
+        builder.pop();
+        builder.push("Etching Table");
+        ALLOW_PRIVATE_ETCHING_HOSTS = builder.comment("Allow the server to check media links on private networks.")
+                .define("Allow private media hosts", false);
         builder.pop();
         SERVER_CONFIG = builder.build();
 
@@ -166,6 +172,7 @@ public final class Etched {
         bus.addListener(EtchLocalSoundPacket::register);
         bus.addListener(SetRadioStationPacket::register);
         bus.addListener(PlayLocalRecordPacket::register);
+        bus.addListener(PlayRemoteRecordPacket::register);
         bus.addListener(PlayLocalAlbumPacket::register);
         bus.addListener(SelectAlbumTrackPacket::register);
         bus.addListener(Etched::commonSetup);
