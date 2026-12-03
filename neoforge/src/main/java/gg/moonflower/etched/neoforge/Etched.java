@@ -15,6 +15,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import gg.moonflower.etched.common.menu.BoomboxMenu;
 import gg.moonflower.etched.common.menu.EtchingMenu;
 import gg.moonflower.etched.common.menu.AlbumCoverMenu;
+import gg.moonflower.etched.common.menu.RadioMenu;
+import gg.moonflower.etched.common.network.play.SetRadioStationPacket;
 import gg.moonflower.etched.common.menu.AlbumJukeboxMenu;
 import gg.moonflower.etched.common.network.play.PlayLocalAlbumPacket;
 import gg.moonflower.etched.common.network.play.SelectAlbumTrackPacket;
@@ -78,6 +80,8 @@ public final class Etched {
     public static final DeferredBlock<EtchingTableBlock> ETCHING_TABLE = BLOCKS.register("etching_table", () ->
             new EtchingTableBlock(BlockBehaviour.Properties.of().mapColor(MapColor.PODZOL).strength(2.5F).sound(SoundType.WOOD)));
     public static final DeferredItem<BlockItem> ETCHING_TABLE_ITEM = ITEMS.registerSimpleBlockItem(ETCHING_TABLE);
+    public static final Supplier<MenuType<RadioMenu>> RADIO_MENU = MENUS.register("radio",
+            () -> IMenuTypeExtension.create(RadioMenu::new));
     public static final Supplier<MenuType<AlbumJukeboxMenu>> ALBUM_JUKEBOX_MENU = MENUS.register("album_jukebox",
             () -> IMenuTypeExtension.create(AlbumJukeboxMenu::new));
     public static final Supplier<MenuType<BoomboxMenu>> BOOMBOX_MENU = MENUS.register("boombox",
@@ -146,6 +150,7 @@ public final class Etched {
         RECIPES.register(bus);
         bus.addListener(ServerboundEditMusicLabelPacket::register);
         bus.addListener(EtchLocalSoundPacket::register);
+        bus.addListener(SetRadioStationPacket::register);
         bus.addListener(PlayLocalRecordPacket::register);
         bus.addListener(PlayLocalAlbumPacket::register);
         bus.addListener(SelectAlbumTrackPacket::register);

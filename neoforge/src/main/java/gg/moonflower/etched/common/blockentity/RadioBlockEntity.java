@@ -1,23 +1,46 @@
 package gg.moonflower.etched.common.blockentity;
 
 import gg.moonflower.etched.common.block.RadioBlock;
+import gg.moonflower.etched.common.menu.RadioMenu;
 import gg.moonflower.etched.common.radio.RadioConfiguration;
+import gg.moonflower.etched.common.radio.RadioUrlValidator;
 import gg.moonflower.etched.neoforge.Etched;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.Clearable;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-public final class RadioBlockEntity extends BlockEntity implements Clearable {
+public final class RadioBlockEntity extends BlockEntity implements Clearable, MenuProvider {
     private final RadioControlState control = new RadioControlState();
 
     public RadioBlockEntity(BlockPos pos, BlockState state) {
         super(Etched.RADIO_BE.get(), pos, state);
+    }
+
+    @Override
+    public Component getDisplayName() { return Component.translatable("container.etched.radio"); }
+
+    @Override
+    public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
+        return new RadioMenu(id, this);
+    }
+
+    @Override
+    public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf data) {
+        String station = getUrl();
+        data.writeUtf(station != null && station.length() <= RadioUrlValidator.MAX_LENGTH ? station : "", RadioUrlValidator.MAX_LENGTH);
+        data.writeBoolean(isManuallyEnabled());
     }
 
     @Nullable

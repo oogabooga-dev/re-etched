@@ -19,11 +19,13 @@ for (name in ['RadioAudioStream', 'AbstractRadioAudioStream', 'RadioMp3AudioStre
 }
 sharedSources.include 'gg/moonflower/etched/api/sound/stream/MonoWrapper.java'
 sharedSources.include 'gg/moonflower/etched/common/blockentity/RadioControlState.java',
-        'gg/moonflower/etched/common/radio/RadioConfiguration.java'
+        'gg/moonflower/etched/common/radio/RadioConfiguration.java',
+        'gg/moonflower/etched/common/radio/RadioUrlValidator.java'
 sourceSets.main.java.source(sharedSources)
 sourceSets.test.java {
     srcDir '../src/test/java'
     include 'gg/moonflower/etched/common/blockentity/RadioControlStateTest.java', 'gg/moonflower/etched/common/radio/RadioConfigurationTest.java'
+    include 'gg/moonflower/etched/common/radio/RadioUrlValidatorTest.java', 'gg/moonflower/etched/common/menu/RadioMenuUrlSubmissionTest.java'
     include streamPackage + 'RadioMp3AudioStreamTest.java', streamPackage + 'RadioMonoAudioStreamTest.java'
     include 'gg/moonflower/etched/api/record/TrackDataCharacterizationTest.java'
     include 'gg/moonflower/etched/common/network/play/LabelEditCodecTest.java'
@@ -118,6 +120,7 @@ processResources {
         include 'models/item/music_label.json', 'models/item/complex_music_label.json'
         include 'textures/item/music_label_top.png', 'textures/item/music_label_bottom.png'
         include 'textures/gui/edit_music_label.png', 'textures/gui/label.png'
+        include 'textures/gui/radio_background.png', 'textures/gui/radio_url_active.png'
         include 'models/block/radio*.json', 'models/item/radio.json', 'textures/block/radio*.png', 'textures/item/radio.png'
         include 'blockstates/album_jukebox.json', 'models/block/album_jukebox*.json', 'models/item/album_jukebox.json', 'textures/block/album_jukebox*.png'
         include 'blockstates/etching_table.json', 'models/block/etching_table.json', 'models/item/etching_table.json'

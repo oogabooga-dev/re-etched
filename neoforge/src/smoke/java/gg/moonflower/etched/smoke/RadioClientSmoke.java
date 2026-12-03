@@ -2,17 +2,27 @@ package gg.moonflower.etched.smoke;
 
 import gg.moonflower.etched.common.block.RadioBlock;
 import gg.moonflower.etched.common.blockentity.RadioBlockEntity;
+import gg.moonflower.etched.client.screen.RadioScreen;
+import gg.moonflower.etched.common.network.play.SetRadioStationPacket;
 import gg.moonflower.etched.neoforge.Etched;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.util.RandomSource;
 
 final class RadioClientSmoke {
-    private enum Step { LOAD, CLEAR, CHANGE }
+    private enum Step { LOAD, CLEAR, OPEN, EDIT, STOP, OTHER, OTHER_STOPPED, OTHER_ENABLED, REOPEN, REOPEN_OTHER, RETURN, DONE }
     private static Step step = Step.LOAD;
     private static CompletableFuture<Void> update;
     private static int ticks;
+    private static int firstMenuId;
 
     static boolean tick(Minecraft game) {
         if (++ticks > 400) throw new AssertionError("Radio synchronization timed out at " + step);
@@ -40,19 +50,125 @@ final class RadioClientSmoke {
             }
             case CLEAR -> {
                 if (radio.getUrl() != null) return false;
+                var ownerId = game.player.getUUID();
                 update = server.submit(() -> {
+                    var owner = server.getPlayerList().getPlayer(ownerId);
+                    var standing = pos.east(2).south();
+                    server.overworld().setBlockAndUpdate(standing.below(), Blocks.STONE.defaultBlockState());
+                    owner.teleportTo(server.overworld(), standing.getX() + 0.5, standing.getY(), standing.getZ() + 0.5, 180, 0);
                     var block = RadioWorldSmoke.radio(server.overworld(), pos);
-                    block.setUrl(RadioWorldSmoke.SECOND);
+                    block.setUrl(RadioWorldSmoke.FIRST);
                     block.setUrl("");
                 });
-                step = Step.CHANGE;
+                step = Step.OPEN;
             }
-            case CHANGE -> {
-                if (!RadioWorldSmoke.SECOND.equals(radio.getUrl())) return false;
+            case OPEN -> {
+                if (game.screen != null || game.player.distanceToSqr(pos.east(2).south().getCenter()) > 2
+                        || !RadioWorldSmoke.FIRST.equals(radio.getUrl())) return false;
+                open(game, pos);
+                step = Step.EDIT;
+            }
+            case EDIT -> {
+                if (!(game.screen instanceof RadioScreen screen)) return false;
+                firstMenuId = screen.getMenu().containerId;
+                var field = field(screen);
+                check(RadioWorldSmoke.FIRST.equals(field.getValue()), "wrong initial station");
+                field.setValue("invalid");
+                check(!button(screen, "play").active && !button(screen, "stop").active, "invalid URL enables a command");
+                field.setValue("  " + RadioWorldSmoke.SECOND + "  ");
+                check(button(screen, "play").active, "valid URL rejected");
+                click(screen, "play");
+                step = Step.STOP;
+            }
+            case STOP -> {
+                var screen = (RadioScreen) game.screen;
+                if (!button(screen, "stop").active || !radio.isManuallyEnabled()) return false;
+                RadioWorldSmoke.checkState(game.level, pos, RadioWorldSmoke.SECOND, true, false);
+                click(screen, "stop");
+                step = Step.OTHER;
+            }
+            case OTHER -> {
+                var screen = (RadioScreen) game.screen;
+                if (!button(screen, "play").active || radio.isManuallyEnabled()) return false;
                 RadioWorldSmoke.checkState(game.level, pos, RadioWorldSmoke.SECOND, false, false);
-                return true;
+                click(screen, "close");
+                open(game, RadioWorldSmoke.POWERED);
+                step = Step.OTHER_STOPPED;
+            }
+            case OTHER_STOPPED -> {
+                if (!(game.screen instanceof RadioScreen screen)) return false;
+                check(screen.getMenu().containerId != firstMenuId && RadioWorldSmoke.SECOND.equals(field(screen).getValue()),
+                        "wrong powered radio menu");
+                check(button(screen, "stop").active && !button(screen, "play").active, "redstone changed manual controls");
+                // Stop retains the address, so it also acts as a barrier for the two preceding commands.
+                PacketDistributor.sendToServer(new SetRadioStationPacket(firstMenuId, RadioWorldSmoke.FIRST));
+                PacketDistributor.sendToServer(new SetRadioStationPacket(screen.getMenu().containerId, "invalid"));
+                click(screen, "stop");
+                step = Step.OTHER_ENABLED;
+            }
+            case OTHER_ENABLED -> {
+                var screen = (RadioScreen) game.screen;
+                if (!button(screen, "play").active || RadioWorldSmoke.radio(game.level, RadioWorldSmoke.POWERED).isManuallyEnabled()) return false;
+                RadioWorldSmoke.checkState(game.level, RadioWorldSmoke.POWERED, RadioWorldSmoke.SECOND, false, true);
+                click(screen, "play");
+                step = Step.REOPEN;
+            }
+            case REOPEN -> {
+                var screen = (RadioScreen) game.screen;
+                if (!button(screen, "stop").active || !RadioWorldSmoke.radio(game.level, RadioWorldSmoke.POWERED).isManuallyEnabled()) return false;
+                RadioWorldSmoke.checkState(game.level, RadioWorldSmoke.POWERED, RadioWorldSmoke.SECOND, true, true);
+                click(screen, "close");
+                open(game, pos);
+                step = Step.REOPEN_OTHER;
+            }
+            case REOPEN_OTHER -> {
+                if (!(game.screen instanceof RadioScreen screen)) return false;
+                check(RadioWorldSmoke.SECOND.equals(field(screen).getValue()) && button(screen, "play").active,
+                        "stopped radio did not reopen with the submitted URL");
+                click(screen, "close");
+                open(game, RadioWorldSmoke.POWERED);
+                step = Step.RETURN;
+            }
+            case RETURN -> {
+                if (!(game.screen instanceof RadioScreen screen)) return false;
+                check(RadioWorldSmoke.SECOND.equals(field(screen).getValue()) && button(screen, "stop").active,
+                        "powered radio did not reopen enabled");
+                var ownerId = game.player.getUUID();
+                // Walking away must close the screen on both sides.
+                update = server.submit(() -> {
+                    RadioWorldSmoke.checkSaved(server.overworld(), RadioWorldSmoke.SECOND);
+                    var owner = server.getPlayerList().getPlayer(ownerId);
+                    owner.teleportTo(server.overworld(), 2.5, 100, 1.5, 180, 30);
+                });
+                step = Step.DONE;
+            }
+            case DONE -> {
+                return game.screen == null && game.player.distanceToSqr(2.5, 100, 1.5) < 2;
             }
         }
         return false;
+    }
+
+    private static void open(Minecraft game, BlockPos pos) {
+        game.gameMode.useItemOn(game.player, InteractionHand.MAIN_HAND, TableWorldSmoke.hit(pos));
+    }
+
+    private static EditBox field(RadioScreen screen) {
+        return screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow();
+    }
+
+    private static Button button(RadioScreen screen, String action) {
+        var title = Component.translatable("screen.etched.radio." + action);
+        return screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                .filter(button -> button.getMessage().equals(title)).findFirst().orElseThrow();
+    }
+
+    private static void click(RadioScreen screen, String action) {
+        var button = button(screen, action);
+        check(button.mouseClicked(button.getX() + 2, button.getY() + 2, 0), "button refused " + action);
+    }
+
+    private static void check(boolean condition, String reason) {
+        if (!condition) throw new AssertionError(reason);
     }
 }

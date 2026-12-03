@@ -9,6 +9,7 @@ import net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent;
 import net.minecraft.core.Holder;
 import gg.moonflower.etched.common.item.EtchedMusicDiscItem;
 import gg.moonflower.etched.client.screen.EtchingScreen;
+import gg.moonflower.etched.client.screen.RadioScreen;
 import gg.moonflower.etched.client.screen.AlbumCoverScreen;
 import gg.moonflower.etched.client.screen.BoomboxScreen;
 import gg.moonflower.etched.client.screen.AlbumJukeboxScreen;
@@ -43,6 +44,7 @@ public final class DiscClient {
 
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(Etched.RADIO_MENU.get(), RadioScreen::new);
         event.register(Etched.ALBUM_JUKEBOX_MENU.get(), AlbumJukeboxScreen::new);
         event.register(Etched.BOOMBOX_MENU.get(), BoomboxScreen::new);
         event.register(Etched.ALBUM_COVER_MENU.get(), AlbumCoverScreen::new);
