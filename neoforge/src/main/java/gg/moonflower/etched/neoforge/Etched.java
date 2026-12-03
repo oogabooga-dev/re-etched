@@ -125,6 +125,9 @@ public final class Etched {
 
     public static final ModConfigSpec.BooleanValue USE_BOOMBOX_MENU;
     public static final ModConfigSpec.BooleanValue USE_ALBUM_COVER_MENU;
+    public static final ModConfigSpec.BooleanValue FORCE_STEREO;
+    public static final ModConfigSpec.BooleanValue ALLOW_PRIVATE_NETWORK_STATIONS;
+    private static final ModConfigSpec CLIENT_CONFIG;
     private static final ModConfigSpec SERVER_CONFIG;
     static {
         var builder = new ModConfigSpec.Builder();
@@ -137,9 +140,20 @@ public final class Etched {
                 .define("Use album cover menu", false);
         builder.pop();
         SERVER_CONFIG = builder.build();
+
+        var client = new ModConfigSpec.Builder();
+        client.push("Game Feel");
+        FORCE_STEREO = client.define("Force Stereo", false);
+        client.pop();
+        client.push("Radio");
+        ALLOW_PRIVATE_NETWORK_STATIONS = client.comment("Allow private network stations on trusted servers.")
+                .define("Allow Private Network Stations", false);
+        client.pop();
+        CLIENT_CONFIG = client.build();
     }
 
     public Etched(IEventBus bus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.CLIENT, CLIENT_CONFIG);
         container.registerConfig(ModConfig.Type.SERVER, SERVER_CONFIG);
         COMPONENTS.register(bus);
         BLOCKS.register(bus);

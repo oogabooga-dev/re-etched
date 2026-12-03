@@ -4,6 +4,6 @@
   "package": "gg.moonflower.etched.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["JukeboxBlockEntityMixin"],
-  "client": ["client.BoomboxArmPoseMixin", "client.LevelRendererAccessor"],
+  "client": ["client.BoomboxArmPoseMixin", "client.LevelRendererAccessor", "client.GuiAccessor", "client.SoundEngineMixin"],
   "injectors": { "defaultRequire": 1 }
 }

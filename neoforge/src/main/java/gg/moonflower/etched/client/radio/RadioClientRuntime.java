@@ -153,7 +153,7 @@ public final class RadioClientRuntime implements RadioClientBridge.Listener {
         RadioStationHistory history = new RadioStationHistory();
         Path file = minecraft.gameDirectory.toPath().resolve("re-etched").resolve("radio-history.json");
         RadioHistoryStorage storage = new RadioHistoryStorage(history, file, Util.ioPool());
-        return new RadioClientRuntime(RadioClientBridge.Listener.NOOP, history, storage,
+        return new RadioClientRuntime(RadioPlaybackManager.getInstance(), history, storage,
                 () -> RadioHistoryContext.resolve(Minecraft.getInstance()));
     }
 

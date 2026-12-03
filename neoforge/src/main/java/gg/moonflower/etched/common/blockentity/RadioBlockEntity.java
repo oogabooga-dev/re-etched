@@ -17,6 +17,7 @@ import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -56,6 +57,10 @@ public final class RadioBlockEntity extends BlockEntity implements Clearable, Me
 
     public boolean isConfiguredAndEnabled() {
         return configuration().isEnabled();
+    }
+
+    public static void tick(Level level, BlockPos pos, BlockState state, RadioBlockEntity radio) {
+        RadioClientBridge.tick(level, pos, radio.configuration());
     }
 
     private RadioConfiguration configuration() {

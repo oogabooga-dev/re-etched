@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 
 import java.io.IOException;
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -27,8 +28,10 @@ public final class TestHttpServer implements AutoCloseable {
     }
 
     public URI uri(String path) {
-        return URI.create("http://" + this.server.getAddress().getHostString() + ":"
-                + this.server.getAddress().getPort() + path);
+        var address = this.server.getAddress();
+        String host = address.getAddress().getHostAddress();
+        if (address.getAddress() instanceof Inet6Address) host = "[" + host + "]";
+        return URI.create("http://" + host + ":" + address.getPort() + path);
     }
 
     public InetSocketAddress address() {

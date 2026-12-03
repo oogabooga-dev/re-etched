@@ -20,14 +20,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.util.RandomSource;
 
 final class RadioClientSmoke {
-    private enum Step { LOAD, CLEAR, OPEN, EDIT, STOP, OTHER, OTHER_STOPPED, OTHER_ENABLED, HISTORY_REMOVE, HISTORY_SELECT, REOPEN, REOPEN_OTHER, RETURN, DONE }
+    private enum Step { LOAD, CLEAR, OPEN, EDIT, STOP, OTHER, OTHER_STOPPED, OTHER_ENABLED, HISTORY_REMOVE, HISTORY_SELECT, REOPEN, REOPEN_OTHER, RETURN, MP3, DONE }
     private static Step step = Step.LOAD;
     private static CompletableFuture<Void> update;
     private static int ticks;
     private static int firstMenuId;
 
     static boolean tick(Minecraft game) {
-        if (++ticks > 400) throw new AssertionError("Radio synchronization timed out at " + step);
+        if (++ticks > 1200) throw new AssertionError("Radio synchronization timed out at " + step);
         if (update != null && !update.isDone()) return false;
         if (update != null) update.join();
         var pos = RadioWorldSmoke.STOPPED;
@@ -164,6 +164,10 @@ final class RadioClientSmoke {
                 click(screen, "history.clear");
                 check(!button(screen, "history.clear").active && history().isEmpty(), "clear did not empty history");
                 RadioWorldSmoke.checkState(game.level, RadioWorldSmoke.POWERED, RadioWorldSmoke.SECOND, true, true);
+                step = Step.MP3;
+            }
+            case MP3 -> {
+                if (!RadioMp3ClientSmoke.tick(game, (RadioScreen) game.screen)) return false;
                 var ownerId = game.player.getUUID();
                 // Walking away must close the screen on both sides.
                 update = server.submit(() -> {
@@ -193,17 +197,17 @@ final class RadioClientSmoke {
         game.gameMode.useItemOn(game.player, InteractionHand.MAIN_HAND, TableWorldSmoke.hit(pos));
     }
 
-    private static EditBox field(RadioScreen screen) {
+    static EditBox field(RadioScreen screen) {
         return screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow();
     }
 
-    private static Button button(RadioScreen screen, String action) {
+    static Button button(RadioScreen screen, String action) {
         var title = Component.translatable("screen.etched.radio." + action);
         return screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
                 .filter(button -> button.getMessage().equals(title)).findFirst().orElseThrow();
     }
 
-    private static void click(RadioScreen screen, String action) {
+    static void click(RadioScreen screen, String action) {
         var button = button(screen, action);
         check(button.mouseClicked(button.getX() + 2, button.getY() + 2, 0), "button refused " + action);
     }

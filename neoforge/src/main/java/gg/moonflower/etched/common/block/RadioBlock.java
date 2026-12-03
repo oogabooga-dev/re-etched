@@ -3,6 +3,9 @@ package gg.moonflower.etched.common.block;
 import com.mojang.serialization.MapCodec;
 import gg.moonflower.etched.common.blockentity.RadioBlockEntity;
 import net.minecraft.core.BlockPos;
+import gg.moonflower.etched.neoforge.Etched;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.BlockHitResult;
@@ -92,6 +95,11 @@ public final class RadioBlock extends BaseEntityBlock {
 
     @Override
     protected RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
+
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return level.isClientSide ? createTickerHelper(type, Etched.RADIO_BE.get(), RadioBlockEntity::tick) : null;
+    }
 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {

@@ -23,9 +23,28 @@ sharedSources.include 'gg/moonflower/etched/common/blockentity/RadioControlState
         'gg/moonflower/etched/common/radio/RadioUrlValidator.java'
 sharedSources.include 'gg/moonflower/etched/client/radio/history/*.java',
         'gg/moonflower/etched/client/radio/RadioKey.java', 'gg/moonflower/etched/common/radio/RadioClientBridge.java'
+def radioPackage = 'gg/moonflower/etched/client/radio/'
+for (name in ['RadioPlaybackManager', 'RadioPlaybackEffects', 'RadioPlaybackState', 'RadioSession',
+              'RadioConnectionScheduler', 'RadioReconnectController', 'RadioReconnectPolicy', 'RadioFailure',
+              'RadioCancellation', 'RadioResourceDisposer', 'RadioStatusMessages']) {
+    sharedSources.include radioPackage + name + '.java'
+}
+sharedSources.include radioPackage + 'net/*.java', radioPackage + 'stream/RadioPcmBuffer.java',
+        radioPackage + 'stream/RadioBufferedInputStream.java', radioPackage + 'stream/RadioStreamException.java',
+        radioPackage + 'stream/IcyInputStream.java', 'gg/moonflower/etched/api/sound/SoundStopListener.java'
+for (name in ['DirectRadioSourceResolver', 'RadioResolveLimits', 'RadioResolutionBudget', 'RadioHttpStatus',
+              'RadioResolvedSource', 'RadioSourceException', 'RadioSourceProgram', 'RadioSourceProgramResolver',
+              'M3uRadioPlaylistParser', 'PlsRadioPlaylistParser', 'RadioPlaylistEntry', 'RadioPlaylistUris']) {
+    sharedSources.include radioPackage + 'source/' + name + '.java'
+}
 sourceSets.main.java.source(sharedSources)
 sourceSets.test.java {
     srcDir '../src/test/java'
+    for (name in ['RadioCancellationTest', 'RadioSessionTest', 'RadioReconnectPolicyTest', 'RadioConnectionSchedulerTest',
+                  'stream/RadioBufferedInputStreamTest', 'stream/RadioPcmBufferTest', 'net/RadioHttpTransportImplTest',
+                  'net/TestHttpServer', 'net/DefaultRadioNetworkPolicyTest']) {
+        include radioPackage + name + '.java'
+    }
     include 'gg/moonflower/etched/client/radio/history/*Test.java', 'gg/moonflower/etched/client/radio/RadioClientRuntimeTest.java',
             'gg/moonflower/etched/client/radio/MinecraftTestBootstrap.java'
     include 'gg/moonflower/etched/common/blockentity/RadioControlStateTest.java', 'gg/moonflower/etched/common/radio/RadioConfigurationTest.java'
@@ -38,6 +57,7 @@ sourceSets.test.resources.srcDir '../src/test/resources'
 sourceSets { smoke }
 sourceSets.smoke.compileClasspath += sourceSets.main.output
 tasks.named('processSmokeResources') {
+    from('../src/test/resources/gg/moonflower/etched/client/radio/audio/stereo-long.mp3') { into 'audio' }
     from('../src/test/resources/gg/moonflower/etched/client/radio/audio/mono.mp3') { into 'audio' }
 }
 
@@ -209,6 +229,9 @@ def stageTableClientWorld = tasks.register('stageTableClientWorld', Sync) {
 tasks.named('runTableClientSmoke') {
     dependsOn stageTableClientWorld
     doFirst {
+        def clientConfig = layout.buildDirectory.file('smoke/tableClientSmoke/config/etched-client.toml').get().asFile
+        clientConfig.parentFile.mkdirs()
+        clientConfig.text = '[Radio]\n"Allow Private Network Stations" = true\n'
         def config = layout.buildDirectory.file('smoke/tableClientSmoke/saves/table-test/serverconfig/etched-server.toml').get().asFile
         config.parentFile.mkdirs()
         config.text = '["Album Cover"]\n"Use album cover menu" = true\n[Boombox]\n"Use boombox menu" = true\n'

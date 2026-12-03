@@ -21,8 +21,8 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 final class RadioWorldSmoke {
     static final BlockPos STOPPED = new BlockPos(10, 100, 2);
     static final BlockPos POWERED = STOPPED.east(4);
-    static final String FIRST = "https://radio.example.invalid/first";
-    static final String SECOND = "https://radio.example.invalid/second";
+    static final String FIRST = "https://192.0.2.1/first";
+    static final String SECOND = "https://192.0.2.1/second";
 
     static void craftAndPlace(ServerLevel level) {
         var player = FakePlayerFactory.getMinecraft(level);

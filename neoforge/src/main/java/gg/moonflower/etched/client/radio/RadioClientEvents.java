@@ -15,6 +15,7 @@ public final class RadioClientEvents {
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        RadioPlaybackManager.getInstance().clearAll();
         RadioClientRuntime.getInstance().logout();
     }
 
@@ -22,11 +23,13 @@ public final class RadioClientEvents {
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel().isClientSide()) {
             RadioClientRuntime.getInstance().clearPendingStations();
+            RadioPlaybackManager.getInstance().clearAll();
         }
     }
 
     @SubscribeEvent
     public static void onGameShuttingDown(GameShuttingDownEvent event) {
+        RadioPlaybackManager.getInstance().shutdown();
         RadioClientRuntime.getInstance().logout();
     }
 }
