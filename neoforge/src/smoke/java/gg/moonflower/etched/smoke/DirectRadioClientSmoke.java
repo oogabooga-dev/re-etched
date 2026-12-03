@@ -33,7 +33,8 @@ public enum DirectRadioClientSmoke {
     M3U(MP3, new Playlist("/stations/radio.m3u", "audio/x-mpegurl",
             "#EXTM3U\nunavailable\n../live.mp3\n")),
     PLS(VORBIS, new Playlist("/stations/radio.pls", "audio/x-scpls",
-            "[playlist]\nFile1=unavailable\nFile2=../live.ogg\nNumberOfEntries=2\nVersion=2\n"));
+            "[playlist]\nFile1=unavailable\nFile2=../live.ogg\nNumberOfEntries=2\nVersion=2\n")),
+    ICY("/icy.mp3", "audio/mpeg");
 
     private record Playlist(String path, String contentType, String body) {}
 
@@ -41,6 +42,7 @@ public enum DirectRadioClientSmoke {
     private final String contentType;
     private final Playlist playlist;
     private static volatile DirectRadioClientSmoke active;
+    private static final IcyTitleSmoke icyTitles = new IcyTitleSmoke();
 
     DirectRadioClientSmoke(String path, String contentType) {
         this.path = path;
@@ -54,7 +56,7 @@ public enum DirectRadioClientSmoke {
         this.playlist = playlist;
     }
 
-    private enum Step { SETUP, TUNE, UNPOWER, START, STALL, POWERED, RESUMED, STOPPED, RESTORED }
+    private enum Step { SETUP, TUNE, UNPOWER, START, TITLES, STALL, POWERED, RESUMED, STOPPED, RESTORED }
     private Step step = Step.SETUP;
     private final AtomicInteger starts = new AtomicInteger();
     private final AtomicInteger closed = new AtomicInteger();
@@ -122,6 +124,14 @@ public enum DirectRadioClientSmoke {
                         || sound.getY() != pos.getY() + 0.5 || sound.getZ() != pos.getZ() + 0.5) {
                     throw new AssertionError(name() + " channel did not belong to the placed radio");
                 }
+                started = lastTick = System.nanoTime();
+                step = this == ICY ? Step.TITLES : Step.STALL;
+            }
+            case TITLES -> {
+                if (starts.get() != 1 || !playback.isPlaying(key) || !game.getSoundManager().isActive(sound)) {
+                    throw new AssertionError("ICY playback interrupted during a title change");
+                }
+                if (!icyTitles.checkTitle(game, playback.getSessionSnapshot(key).orElseThrow())) return false;
                 started = lastTick = System.nanoTime();
                 step = Step.STALL;
             }
@@ -205,19 +215,24 @@ public enum DirectRadioClientSmoke {
             try (var listener = station; var source = contentType.equals("audio/mpeg")
                     ? Objects.requireNonNull(DirectRadioClientSmoke.class.getResourceAsStream("/audio/stereo-long.mp3"))
                     : game.getResourceManager().open(ResourceLocation.withDefaultNamespace("sounds/records/cat.ogg"))) {
-                byte[] prefix = source.readNBytes(65_536);
-                if (prefix.length != 65_536) throw new AssertionError("Short " + name() + " fixture");
+                int size = this == ICY ? IcyTitleSmoke.AUDIO_BYTES : 65_536;
+                byte[] prefix = source.readNBytes(size);
+                if (prefix.length != size) throw new AssertionError("Short " + name() + " fixture");
                 for (int i = 0; i < 2; i++) {
                     if (playlist != null) {
                         serveResponse(listener, playlist.path(), "200 OK", playlist.contentType(), playlist.body());
                         serveResponse(listener, "/stations/unavailable", "503 Service Unavailable", "text/plain", "");
                     }
                     try (Socket client = listener.accept()) {
-                        var input = readRequest(client, path);
+                        var input = readRequest(client, path, this == ICY);
                         var output = client.getOutputStream();
-                        output.write(("HTTP/1.1 200 OK\r\nContent-Type: " + contentType + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
-                        output.write(prefix);
-                        output.flush();
+                        if (this == ICY) {
+                            icyTitles.serve(output, prefix, i == 0);
+                        } else {
+                            output.write(("HTTP/1.1 200 OK\r\nContent-Type: " + contentType + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                            output.write(prefix);
+                            output.flush();
+                        }
                         // Hold the response open. Only the client can end this connection.
                         if (input.read() != -1) throw new AssertionError("Extra request on live connection");
                         closed.incrementAndGet();
@@ -232,7 +247,7 @@ public enum DirectRadioClientSmoke {
     private static void serveResponse(ServerSocket listener, String path, String status, String type, String body)
             throws IOException {
         try (Socket client = listener.accept()) {
-            readRequest(client, path);
+            readRequest(client, path, false);
             var output = client.getOutputStream();
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             output.write(("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: "
@@ -241,18 +256,21 @@ public enum DirectRadioClientSmoke {
         }
     }
 
-    private static BufferedReader readRequest(Socket client, String path) throws IOException {
+    private static BufferedReader readRequest(Socket client, String path, boolean expectIcy) throws IOException {
         client.setSoTimeout(22_000);
         var input = new BufferedReader(new InputStreamReader(client.getInputStream(), StandardCharsets.US_ASCII));
         String request = input.readLine();
         if (!("GET " + path + " HTTP/1.1").equals(request)) {
             throw new AssertionError("Expected request for " + path + ", got " + request);
         }
+        boolean requestedMetadata = false;
         String header;
         do {
             header = input.readLine();
             if (header == null) throw new AssertionError("Incomplete station request");
+            if ("Icy-MetaData: 1".equalsIgnoreCase(header)) requestedMetadata = true;
         } while (!header.isEmpty());
+        if (expectIcy && !requestedMetadata) throw new AssertionError("Client did not request ICY metadata");
         return input;
     }
 }

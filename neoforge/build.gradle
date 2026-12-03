@@ -41,6 +41,7 @@ sourceSets.main.java.source(sharedSources)
 sourceSets.test.java {
     srcDir '../src/test/java'
     for (name in ['RadioCancellationTest', 'RadioSessionTest', 'RadioReconnectPolicyTest', 'RadioConnectionSchedulerTest',
+                  'RadioStatusMessagesTest', 'stream/IcyInputStreamTest', 'stream/RadioStreamPipelineTest',
                   'stream/RadioBufferedInputStreamTest', 'stream/RadioPcmBufferTest', 'net/RadioHttpTransportImplTest',
                   'net/TestHttpServer', 'net/DefaultRadioNetworkPolicyTest', 'net/DirectRadioSourceResolverOwnershipTest',
                   'source/RadioPlaylistParserTest', 'source/DirectRadioSourceResolverTest', 'source/DirectRadioSourceProgramTest',
