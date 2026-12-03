@@ -42,7 +42,9 @@ sourceSets.test.java {
     srcDir '../src/test/java'
     for (name in ['RadioCancellationTest', 'RadioSessionTest', 'RadioReconnectPolicyTest', 'RadioConnectionSchedulerTest',
                   'stream/RadioBufferedInputStreamTest', 'stream/RadioPcmBufferTest', 'net/RadioHttpTransportImplTest',
-                  'net/TestHttpServer', 'net/DefaultRadioNetworkPolicyTest']) {
+                  'net/TestHttpServer', 'net/DefaultRadioNetworkPolicyTest', 'net/DirectRadioSourceResolverOwnershipTest',
+                  'source/RadioPlaylistParserTest', 'source/DirectRadioSourceResolverTest', 'source/DirectRadioSourceProgramTest',
+                  'source/RadioResolutionBudgetTest', 'source/DirectRadioSourceResolverSharedBudgetTest']) {
         include radioPackage + name + '.java'
     }
     include 'gg/moonflower/etched/client/radio/history/*Test.java', 'gg/moonflower/etched/client/radio/RadioClientRuntimeTest.java',

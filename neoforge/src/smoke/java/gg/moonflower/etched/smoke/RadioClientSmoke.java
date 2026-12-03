@@ -20,11 +20,13 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.util.RandomSource;
 
 final class RadioClientSmoke {
-    private enum Step { LOAD, CLEAR, OPEN, EDIT, STOP, OTHER, OTHER_STOPPED, OTHER_ENABLED, HISTORY_REMOVE, HISTORY_SELECT, REOPEN, REOPEN_OTHER, RETURN, MP3, VORBIS, DONE }
+    private enum Step { LOAD, CLEAR, OPEN, EDIT, STOP, OTHER, OTHER_STOPPED, OTHER_ENABLED, HISTORY_REMOVE, HISTORY_SELECT, REOPEN, REOPEN_OTHER, RETURN, PLAYBACK, DONE }
     private static Step step = Step.LOAD;
     private static CompletableFuture<Void> update;
     private static int ticks;
     private static int firstMenuId;
+    private static final DirectRadioClientSmoke[] stations = DirectRadioClientSmoke.values();
+    private static int stationIndex;
 
     static boolean tick(Minecraft game) {
         if (++ticks > 1200) throw new AssertionError("Radio synchronization timed out at " + step);
@@ -164,13 +166,11 @@ final class RadioClientSmoke {
                 click(screen, "history.clear");
                 check(!button(screen, "history.clear").active && history().isEmpty(), "clear did not empty history");
                 RadioWorldSmoke.checkState(game.level, RadioWorldSmoke.POWERED, RadioWorldSmoke.SECOND, true, true);
-                step = Step.MP3;
+                step = Step.PLAYBACK;
             }
-            case MP3 -> {
-                if (DirectRadioClientSmoke.MP3.tick(game, (RadioScreen) game.screen)) step = Step.VORBIS;
-            }
-            case VORBIS -> {
-                if (!DirectRadioClientSmoke.VORBIS.tick(game, (RadioScreen) game.screen)) return false;
+            case PLAYBACK -> {
+                if (!stations[stationIndex].tick(game, (RadioScreen) game.screen)) return false;
+                if (++stationIndex < stations.length) return false;
                 var ownerId = game.player.getUUID();
                 // Walking away must close the screen on both sides.
                 update = server.submit(() -> {

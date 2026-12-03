@@ -29,15 +29,29 @@ import net.neoforged.neoforge.client.event.sound.PlayStreamingSourceEvent;
 @EventBusSubscriber(modid = "etched_smoke", value = Dist.CLIENT)
 public enum DirectRadioClientSmoke {
     MP3("/live.mp3", "audio/mpeg"),
-    VORBIS("/live.ogg", "audio/ogg");
+    VORBIS("/live.ogg", "audio/ogg"),
+    M3U(MP3, new Playlist("/stations/radio.m3u", "audio/x-mpegurl",
+            "#EXTM3U\nunavailable\n../live.mp3\n")),
+    PLS(VORBIS, new Playlist("/stations/radio.pls", "audio/x-scpls",
+            "[playlist]\nFile1=unavailable\nFile2=../live.ogg\nNumberOfEntries=2\nVersion=2\n"));
+
+    private record Playlist(String path, String contentType, String body) {}
 
     private final String path;
     private final String contentType;
+    private final Playlist playlist;
     private static volatile DirectRadioClientSmoke active;
 
     DirectRadioClientSmoke(String path, String contentType) {
         this.path = path;
         this.contentType = contentType;
+        this.playlist = null;
+    }
+
+    DirectRadioClientSmoke(DirectRadioClientSmoke stream, Playlist playlist) {
+        this.path = stream.path;
+        this.contentType = stream.contentType;
+        this.playlist = playlist;
     }
 
     private enum Step { SETUP, TUNE, UNPOWER, START, STALL, POWERED, RESUMED, STOPPED, RESTORED }
@@ -67,7 +81,7 @@ public enum DirectRadioClientSmoke {
 
     boolean tick(Minecraft game, RadioScreen screen) {
         if (step != lastStep) {
-            com.mojang.logging.LogUtils.getLogger().info("Direct {} smoke: {}", name(), step);
+            com.mojang.logging.LogUtils.getLogger().info("Radio {} smoke: {}", name(), step);
             lastStep = step;
         }
         if (worldChange != null && !worldChange.isDone()) return false;
@@ -145,7 +159,7 @@ public enum DirectRadioClientSmoke {
                 if (closed.get() != 2 || game.getSoundManager().isActive(sound)) return false;
                 if (!url.equals(radio.getUrl()) || starts.get() != 2) throw new AssertionError("Manual stop lost station");
                 connections.join();
-                com.mojang.logging.LogUtils.getLogger().info("Direct {} smoke passed: {}, two closed HTTP connections", name(), metrics());
+                com.mojang.logging.LogUtils.getLogger().info("Radio {} smoke passed: {}, two closed audio connections", name(), metrics());
                 RadioClientSmoke.click(screen, "history.clear");
                 worldChange = server.submit(() -> {
                     level.setBlockAndUpdate(pos.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
@@ -183,26 +197,23 @@ public enum DirectRadioClientSmoke {
         try {
             station = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"));
             station.setSoTimeout(25_000);
-            url = "http://127.0.0.1:" + station.getLocalPort() + path;
+            url = "http://127.0.0.1:" + station.getLocalPort() + (playlist == null ? path : playlist.path());
         } catch (IOException failure) {
             throw new AssertionError(failure);
         }
         connections = CompletableFuture.runAsync(() -> {
-            try (var listener = station; var source = this == MP3
+            try (var listener = station; var source = contentType.equals("audio/mpeg")
                     ? Objects.requireNonNull(DirectRadioClientSmoke.class.getResourceAsStream("/audio/stereo-long.mp3"))
                     : game.getResourceManager().open(ResourceLocation.withDefaultNamespace("sounds/records/cat.ogg"))) {
                 byte[] prefix = source.readNBytes(65_536);
                 if (prefix.length != 65_536) throw new AssertionError("Short " + name() + " fixture");
                 for (int i = 0; i < 2; i++) {
+                    if (playlist != null) {
+                        serveResponse(listener, playlist.path(), "200 OK", playlist.contentType(), playlist.body());
+                        serveResponse(listener, "/stations/unavailable", "503 Service Unavailable", "text/plain", "");
+                    }
                     try (Socket client = listener.accept()) {
-                        client.setSoTimeout(22_000);
-                        var input = new BufferedReader(new InputStreamReader(client.getInputStream(), StandardCharsets.US_ASCII));
-                        if (!("GET " + path + " HTTP/1.1").equals(input.readLine())) throw new AssertionError("Unexpected station request");
-                        String header;
-                        do {
-                            header = input.readLine();
-                            if (header == null) throw new AssertionError("Incomplete station request");
-                        } while (!header.isEmpty());
+                        var input = readRequest(client, path);
                         var output = client.getOutputStream();
                         output.write(("HTTP/1.1 200 OK\r\nContent-Type: " + contentType + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
                         output.write(prefix);
@@ -216,5 +227,32 @@ public enum DirectRadioClientSmoke {
                 throw new AssertionError("Local " + name() + " station failed", failure);
             }
         });
+    }
+
+    private static void serveResponse(ServerSocket listener, String path, String status, String type, String body)
+            throws IOException {
+        try (Socket client = listener.accept()) {
+            readRequest(client, path);
+            var output = client.getOutputStream();
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            output.write(("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: "
+                    + bytes.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            output.write(bytes);
+        }
+    }
+
+    private static BufferedReader readRequest(Socket client, String path) throws IOException {
+        client.setSoTimeout(22_000);
+        var input = new BufferedReader(new InputStreamReader(client.getInputStream(), StandardCharsets.US_ASCII));
+        String request = input.readLine();
+        if (!("GET " + path + " HTTP/1.1").equals(request)) {
+            throw new AssertionError("Expected request for " + path + ", got " + request);
+        }
+        String header;
+        do {
+            header = input.readLine();
+            if (header == null) throw new AssertionError("Incomplete station request");
+        } while (!header.isEmpty());
+        return input;
     }
 }

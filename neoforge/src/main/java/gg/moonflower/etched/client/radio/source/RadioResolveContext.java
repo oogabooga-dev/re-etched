@@ -35,9 +35,6 @@ public record RadioResolveContext(RadioHttpTransport transport, RadioNetworkPoli
                 RadioHttpTransportImpl.DEFAULT_CONNECT_TIMEOUT,
                 RadioHttpTransportImpl.DEFAULT_READ_TIMEOUT,
                 RadioHttpTransportImpl.DEFAULT_MAX_REDIRECTS);
-        var defaults = RadioResolveLimits.DEFAULT;
-        var directOnly = new RadioResolveLimits(defaults.sniffBytes(), defaults.maxPlaylistBytes(),
-                defaults.maxPlaylistEntries(), defaults.maxLineLength(), 0, defaults.maxResolutionSteps());
-        return new RadioResolveContext(transport, networkPolicy, cancellation, directOnly);
+        return new RadioResolveContext(transport, networkPolicy, cancellation, RadioResolveLimits.DEFAULT);
     }
 }
