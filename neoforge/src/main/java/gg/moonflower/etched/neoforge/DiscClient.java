@@ -18,6 +18,7 @@ import gg.moonflower.etched.common.item.MusicLabelItem;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -50,9 +51,16 @@ public final class DiscClient {
 
     @SubscribeEvent
     public static void registerProperty(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> ItemProperties.register(Etched.ETCHED_MUSIC_DISC.get(),
-                ResourceLocation.fromNamespaceAndPath("etched", "pattern"),
-                (stack, level, owner, seed) -> EtchedMusicDiscItem.getPattern(stack).ordinal() / 10F));
+        event.enqueueWork(() -> {
+            ItemProperties.register(Etched.ETCHED_MUSIC_DISC.get(), ResourceLocation.fromNamespaceAndPath("etched", "pattern"),
+                    (stack, level, owner, seed) -> EtchedMusicDiscItem.getPattern(stack).ordinal() / 10F);
+            ItemProperties.register(Etched.BOOMBOX.get(), ResourceLocation.fromNamespaceAndPath("etched", "playing"),
+                    (stack, level, owner, seed) -> {
+                        if (!(owner instanceof Player player) || !player.isAlive()) return 0F;
+                        var hand = BoomboxPlayback.playingHand(player);
+                        return hand != null && player.getItemInHand(hand) == stack ? 1F : 0F;
+                    });
+        });
     }
 
     @SubscribeEvent

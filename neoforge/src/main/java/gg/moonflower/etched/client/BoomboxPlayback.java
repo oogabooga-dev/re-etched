@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.EntityBoundSoundInstance;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -16,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.JukeboxSong;
 import net.minecraft.world.item.component.ItemContainerContents;
+import org.jetbrains.annotations.Nullable;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -47,13 +49,18 @@ public final class BoomboxPlayback {
         return stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
     }
 
+    @Nullable
+    public static InteractionHand playingHand(LivingEntity owner) {
+        if (contents(owner.getMainHandItem()).getSlots() > 0) return InteractionHand.MAIN_HAND;
+        if (contents(owner.getOffhandItem()).getSlots() > 0) return InteractionHand.OFF_HAND;
+        return null;
+    }
+
     private static ItemContainerContents selected(Minecraft game, Entity entity) {
         if (entity instanceof ItemEntity item) return contents(item.getItem());
         if (entity instanceof LivingEntity living) {
-            var main = contents(living.getMainHandItem());
-            if (main.getSlots() > 0) return main;
-            var off = contents(living.getOffhandItem());
-            if (off.getSlots() > 0) return off;
+            var hand = playingHand(living);
+            if (hand != null) return contents(living.getItemInHand(hand));
             if (entity == game.getCameraEntity() && entity instanceof Player player) {
                 // In 4.3.1 the last occupied, unpaused boombox in inventory wins.
                 var items = player.getInventory().items;

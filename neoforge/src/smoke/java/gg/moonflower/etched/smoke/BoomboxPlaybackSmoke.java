@@ -76,6 +76,7 @@ public final class BoomboxPlaybackSmoke {
             }
             case HAND -> {
                 if (!at(game, 0, game.player)) return false;
+                BoomboxPoseSmoke.check(game, InteractionHand.MAIN_HAND);
                 mutate(game, owner -> {
                     var pos = owner.blockPosition().east(3);
                     owner.serverLevel().setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
@@ -91,6 +92,7 @@ public final class BoomboxPlaybackSmoke {
             }
             case OFF_HAND -> {
                 if (!at(game, 1, game.player)) return false;
+                BoomboxPoseSmoke.check(game, InteractionHand.OFF_HAND);
                 mutate(game, owner -> owner.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY));
                 step = Step.ALBUM_LOOP;
             }
@@ -115,6 +117,7 @@ public final class BoomboxPlaybackSmoke {
             }
             case BAG -> {
                 if (!game.player.getMainHandItem().isEmpty() || ticks < 25 || !at(game, 5, game.player)) return false;
+                BoomboxPoseSmoke.check(game, null);
                 mutate(game, owner -> {
                     var item = owner.drop(owner.getInventory().removeItemNoUpdate(30), false);
                     if (item == null) throw new AssertionError("Drop failed");
@@ -162,6 +165,7 @@ public final class BoomboxPlaybackSmoke {
             case PAUSED -> {
                 if (!BoomboxItem.isPaused(game.player.getMainHandItem()) || ticks < 30
                         || starts.stream().anyMatch(game.getSoundManager()::isActive)) return false;
+                BoomboxPoseSmoke.check(game, null);
                 mutate(game, BoomboxPlaybackSmoke::toggleMain);
                 step = Step.EXIT;
             }
