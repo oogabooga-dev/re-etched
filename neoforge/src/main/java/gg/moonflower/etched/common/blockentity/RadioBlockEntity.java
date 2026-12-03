@@ -3,6 +3,7 @@ package gg.moonflower.etched.common.blockentity;
 import gg.moonflower.etched.common.block.RadioBlock;
 import gg.moonflower.etched.common.menu.RadioMenu;
 import gg.moonflower.etched.common.radio.RadioConfiguration;
+import gg.moonflower.etched.common.radio.RadioClientBridge;
 import gg.moonflower.etched.common.radio.RadioUrlValidator;
 import gg.moonflower.etched.neoforge.Etched;
 import net.minecraft.core.BlockPos;
@@ -41,6 +42,7 @@ public final class RadioBlockEntity extends BlockEntity implements Clearable, Me
         String station = getUrl();
         data.writeUtf(station != null && station.length() <= RadioUrlValidator.MAX_LENGTH ? station : "", RadioUrlValidator.MAX_LENGTH);
         data.writeBoolean(isManuallyEnabled());
+        data.writeBlockPos(worldPosition);
     }
 
     @Nullable
@@ -53,7 +55,11 @@ public final class RadioBlockEntity extends BlockEntity implements Clearable, Me
     public boolean isManuallyEnabled() { return control.enabled(); }
 
     public boolean isConfiguredAndEnabled() {
-        return new RadioConfiguration(control.activeUrl(), getBlockState().getValue(RadioBlock.POWERED)).isEnabled();
+        return configuration().isEnabled();
+    }
+
+    private RadioConfiguration configuration() {
+        return new RadioConfiguration(control.activeUrl(), getBlockState().getValue(RadioBlock.POWERED));
     }
 
     @Override
@@ -73,6 +79,19 @@ public final class RadioBlockEntity extends BlockEntity implements Clearable, Me
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         control.load(tag);
+        if (level != null && level.isClientSide) RadioClientBridge.update(level, worldPosition, configuration());
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level != null) RadioClientBridge.remove(level, worldPosition);
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        if (level != null) RadioClientBridge.remove(level, worldPosition);
+        super.onChunkUnloaded();
     }
 
     @Override

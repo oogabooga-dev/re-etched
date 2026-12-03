@@ -4,6 +4,7 @@ import gg.moonflower.etched.common.blockentity.RadioBlockEntity;
 import gg.moonflower.etched.common.radio.RadioUrlValidator;
 import gg.moonflower.etched.neoforge.Etched;
 import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -16,26 +17,29 @@ import org.jetbrains.annotations.Nullable;
 public final class RadioMenu extends AbstractContainerMenu {
     @Nullable private final RadioBlockEntity radio;
     private final String initialUrl;
+    @Nullable private final BlockPos pos;
     private final DataSlot enabled = addDataSlot(DataSlot.standalone());
     private final DataSlot startsLeft = addDataSlot(DataSlot.standalone());
     private final UrlSubmission submission = new UrlSubmission();
 
     public RadioMenu(int id, Inventory inventory, RegistryFriendlyByteBuf data) {
-        this(id, null, data.readUtf(RadioUrlValidator.MAX_LENGTH), data.readBoolean());
+        this(id, null, data.readUtf(RadioUrlValidator.MAX_LENGTH), data.readBoolean(), data.isReadable() ? data.readBlockPos() : null);
     }
 
     public RadioMenu(int id, RadioBlockEntity radio) {
-        this(id, radio, "", radio.isManuallyEnabled());
+        this(id, radio, "", radio.isManuallyEnabled(), radio.getBlockPos());
     }
 
-    private RadioMenu(int id, @Nullable RadioBlockEntity radio, String initialUrl, boolean enabled) {
+    private RadioMenu(int id, @Nullable RadioBlockEntity radio, String initialUrl, boolean enabled, @Nullable BlockPos pos) {
         super(Etched.RADIO_MENU.get(), id);
         this.radio = radio;
+        this.pos = pos;
         this.initialUrl = initialUrl;
         this.enabled.set(enabled ? 1 : 0);
         startsLeft.set(UrlSubmission.MAX_COMMANDS);
     }
 
+    @Nullable public BlockPos pos() { return pos; }
     public String initialUrl() { return initialUrl; }
     public boolean manuallyEnabled() { return enabled.get() != 0; }
     public boolean canStart() { return startsLeft.get() > 0; }

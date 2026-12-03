@@ -3,9 +3,11 @@ package gg.moonflower.etched.smoke;
 import gg.moonflower.etched.common.block.RadioBlock;
 import gg.moonflower.etched.common.blockentity.RadioBlockEntity;
 import gg.moonflower.etched.client.screen.RadioScreen;
+import gg.moonflower.etched.client.radio.RadioClientRuntime;
 import gg.moonflower.etched.common.network.play.SetRadioStationPacket;
 import gg.moonflower.etched.neoforge.Etched;
 import java.util.Map;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
@@ -18,7 +20,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.util.RandomSource;
 
 final class RadioClientSmoke {
-    private enum Step { LOAD, CLEAR, OPEN, EDIT, STOP, OTHER, OTHER_STOPPED, OTHER_ENABLED, REOPEN, REOPEN_OTHER, RETURN, DONE }
+    private enum Step { LOAD, CLEAR, OPEN, EDIT, STOP, OTHER, OTHER_STOPPED, OTHER_ENABLED, HISTORY_REMOVE, HISTORY_SELECT, REOPEN, REOPEN_OTHER, RETURN, DONE }
     private static Step step = Step.LOAD;
     private static CompletableFuture<Void> update;
     private static int ticks;
@@ -70,6 +72,8 @@ final class RadioClientSmoke {
             }
             case EDIT -> {
                 if (!(game.screen instanceof RadioScreen screen)) return false;
+                // The isolated client profile can outlive a previously interrupted smoke run.
+                if (button(screen, "history.clear").active) click(screen, "history.clear");
                 firstMenuId = screen.getMenu().containerId;
                 var field = field(screen);
                 check(RadioWorldSmoke.FIRST.equals(field.getValue()), "wrong initial station");
@@ -78,12 +82,14 @@ final class RadioClientSmoke {
                 field.setValue("  " + RadioWorldSmoke.SECOND + "  ");
                 check(button(screen, "play").active, "valid URL rejected");
                 click(screen, "play");
+                check(history().isEmpty(), "history recorded Play before the server update");
                 step = Step.STOP;
             }
             case STOP -> {
                 var screen = (RadioScreen) game.screen;
                 if (!button(screen, "stop").active || !radio.isManuallyEnabled()) return false;
                 RadioWorldSmoke.checkState(game.level, pos, RadioWorldSmoke.SECOND, true, false);
+                check(history().equals(List.of(RadioWorldSmoke.SECOND)), "missing confirmed station");
                 click(screen, "stop");
                 step = Step.OTHER;
             }
@@ -110,6 +116,26 @@ final class RadioClientSmoke {
                 var screen = (RadioScreen) game.screen;
                 if (!button(screen, "play").active || RadioWorldSmoke.radio(game.level, RadioWorldSmoke.POWERED).isManuallyEnabled()) return false;
                 RadioWorldSmoke.checkState(game.level, RadioWorldSmoke.POWERED, RadioWorldSmoke.SECOND, false, true);
+                field(screen).setValue(RadioWorldSmoke.FIRST);
+                click(screen, "play");
+                step = Step.HISTORY_REMOVE;
+            }
+            case HISTORY_REMOVE -> {
+                var screen = (RadioScreen) game.screen;
+                if (!button(screen, "stop").active || !button(screen, "history.clear").active) return false;
+                check(history().equals(List.of(RadioWorldSmoke.FIRST, RadioWorldSmoke.SECOND)), "powered confirmation or order");
+                historyClick(screen, 0, 1);
+                check(history().equals(List.of(RadioWorldSmoke.SECOND)), "right click did not remove one station");
+                RadioWorldSmoke.checkState(game.level, RadioWorldSmoke.POWERED, RadioWorldSmoke.FIRST, true, true);
+                click(screen, "stop");
+                step = Step.HISTORY_SELECT;
+            }
+            case HISTORY_SELECT -> {
+                var screen = (RadioScreen) game.screen;
+                if (!button(screen, "play").active) return false;
+                historyClick(screen, 0, 0);
+                check(field(screen).getValue().equals(RadioWorldSmoke.SECOND), "selection did not fill URL");
+                check(!RadioWorldSmoke.radio(game.level, RadioWorldSmoke.POWERED).isManuallyEnabled(), "selection started radio");
                 click(screen, "play");
                 step = Step.REOPEN;
             }
@@ -133,6 +159,11 @@ final class RadioClientSmoke {
                 if (!(game.screen instanceof RadioScreen screen)) return false;
                 check(RadioWorldSmoke.SECOND.equals(field(screen).getValue()) && button(screen, "stop").active,
                         "powered radio did not reopen enabled");
+                check(button(screen, "history.clear").active && history().equals(List.of(RadioWorldSmoke.SECOND)),
+                        "history lost after reopening radio");
+                click(screen, "history.clear");
+                check(!button(screen, "history.clear").active && history().isEmpty(), "clear did not empty history");
+                RadioWorldSmoke.checkState(game.level, RadioWorldSmoke.POWERED, RadioWorldSmoke.SECOND, true, true);
                 var ownerId = game.player.getUUID();
                 // Walking away must close the screen on both sides.
                 update = server.submit(() -> {
@@ -147,6 +178,15 @@ final class RadioClientSmoke {
             }
         }
         return false;
+    }
+
+    private static List<String> history() {
+        return RadioClientRuntime.getInstance().currentEntries();
+    }
+
+    private static void historyClick(RadioScreen screen, int row, int button) {
+        check(screen.mouseClicked(screen.getGuiLeft() + 30, screen.getGuiTop() + 80 + row * 14, button),
+                "history row click failed");
     }
 
     private static void open(Minecraft game, BlockPos pos) {

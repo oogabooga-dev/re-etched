@@ -10,6 +10,8 @@ import net.minecraft.core.Holder;
 import gg.moonflower.etched.common.item.EtchedMusicDiscItem;
 import gg.moonflower.etched.client.screen.EtchingScreen;
 import gg.moonflower.etched.client.screen.RadioScreen;
+import gg.moonflower.etched.client.radio.RadioClientRuntime;
+import gg.moonflower.etched.common.radio.RadioClientBridge;
 import gg.moonflower.etched.client.screen.AlbumCoverScreen;
 import gg.moonflower.etched.client.screen.BoomboxScreen;
 import gg.moonflower.etched.client.screen.AlbumJukeboxScreen;
@@ -52,8 +54,11 @@ public final class DiscClient {
     }
 
     @SubscribeEvent
-    public static void registerProperty(FMLClientSetupEvent event) {
+    public static void clientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
+            var radio = RadioClientRuntime.getInstance();
+            radio.initialize();
+            RadioClientBridge.install(radio);
             ItemProperties.register(Etched.ETCHED_MUSIC_DISC.get(), ResourceLocation.fromNamespaceAndPath("etched", "pattern"),
                     (stack, level, owner, seed) -> EtchedMusicDiscItem.getPattern(stack).ordinal() / 10F);
             ItemProperties.register(Etched.BOOMBOX.get(), ResourceLocation.fromNamespaceAndPath("etched", "playing"),
