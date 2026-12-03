@@ -20,7 +20,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.util.RandomSource;
 
 final class RadioClientSmoke {
-    private enum Step { LOAD, CLEAR, OPEN, EDIT, STOP, OTHER, OTHER_STOPPED, OTHER_ENABLED, HISTORY_REMOVE, HISTORY_SELECT, REOPEN, REOPEN_OTHER, RETURN, MP3, DONE }
+    private enum Step { LOAD, CLEAR, OPEN, EDIT, STOP, OTHER, OTHER_STOPPED, OTHER_ENABLED, HISTORY_REMOVE, HISTORY_SELECT, REOPEN, REOPEN_OTHER, RETURN, MP3, VORBIS, DONE }
     private static Step step = Step.LOAD;
     private static CompletableFuture<Void> update;
     private static int ticks;
@@ -167,7 +167,10 @@ final class RadioClientSmoke {
                 step = Step.MP3;
             }
             case MP3 -> {
-                if (!RadioMp3ClientSmoke.tick(game, (RadioScreen) game.screen)) return false;
+                if (DirectRadioClientSmoke.MP3.tick(game, (RadioScreen) game.screen)) step = Step.VORBIS;
+            }
+            case VORBIS -> {
+                if (!DirectRadioClientSmoke.VORBIS.tick(game, (RadioScreen) game.screen)) return false;
                 var ownerId = game.player.getUUID();
                 // Walking away must close the screen on both sides.
                 update = server.submit(() -> {

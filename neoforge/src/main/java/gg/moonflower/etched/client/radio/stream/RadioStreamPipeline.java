@@ -114,10 +114,12 @@ public final class RadioStreamPipeline {
         RadioAudioStream decoded = null;
         try {
             InputStream audioBody = audioBody(source, buffer, streamTitleListener);
-            if (source.format() != RadioResolvedSource.Format.MP3) {
-                throw new RadioStreamException(RadioFailure.Code.UNSUPPORTED_AUDIO, false, "Expected an MP3 station", null);
-            }
-            decoded = new RadioMp3AudioStream(audioBody);
+            decoded = switch (source.format()) {
+                case MP3 -> new RadioMp3AudioStream(audioBody);
+                case OGG -> new RadioOggAudioStream(audioBody);
+                default -> throw new RadioStreamException(RadioFailure.Code.UNSUPPORTED_AUDIO, false,
+                        "Expected an MP3 or Ogg/Vorbis station", null);
+            };
             cancellation.throwIfCancelled();
             return forceStereo ? decoded : new RadioMonoAudioStream(decoded);
         } catch (IOException | RuntimeException exception) {

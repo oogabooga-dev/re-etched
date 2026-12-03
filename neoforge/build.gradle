@@ -49,7 +49,8 @@ sourceSets.test.java {
             'gg/moonflower/etched/client/radio/MinecraftTestBootstrap.java'
     include 'gg/moonflower/etched/common/blockentity/RadioControlStateTest.java', 'gg/moonflower/etched/common/radio/RadioConfigurationTest.java'
     include 'gg/moonflower/etched/common/radio/RadioUrlValidatorTest.java', 'gg/moonflower/etched/common/menu/RadioMenuUrlSubmissionTest.java'
-    include streamPackage + 'RadioMp3AudioStreamTest.java', streamPackage + 'RadioMonoAudioStreamTest.java'
+    include streamPackage + 'RadioMp3AudioStreamTest.java', streamPackage + 'RadioMonoAudioStreamTest.java',
+            streamPackage + 'RadioOggAudioStreamTest.java', streamPackage + 'VorbisReadBoundsTest.java'
     include 'gg/moonflower/etched/api/record/TrackDataCharacterizationTest.java'
     include 'gg/moonflower/etched/common/network/play/LabelEditCodecTest.java'
 }
