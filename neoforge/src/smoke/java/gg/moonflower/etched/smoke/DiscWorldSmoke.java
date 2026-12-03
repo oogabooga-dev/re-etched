@@ -97,6 +97,7 @@ final class DiscWorldSmoke {
         } finally {
             buf.release();
         }
+        DiscCloningSmoke.run(level, barrel, reopen);
     }
 
     private static void check(boolean valid, String detail) {

@@ -1,6 +1,8 @@
 package gg.moonflower.etched.neoforge;
 
 import gg.moonflower.etched.common.item.EtchedMusicDiscItem;
+import gg.moonflower.etched.client.screen.EtchingScreen;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import gg.moonflower.etched.common.item.ComplexMusicLabelItem;
 import gg.moonflower.etched.common.item.MusicLabelItem;
 import net.minecraft.client.renderer.item.ItemProperties;
@@ -14,6 +16,11 @@ import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 
 @EventBusSubscriber(modid = "etched", value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class DiscClient {
+    @SubscribeEvent
+    public static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(Etched.ETCHING_MENU.get(), EtchingScreen::new);
+    }
+
     @SubscribeEvent
     public static void registerProperty(FMLClientSetupEvent event) {
         event.enqueueWork(() -> ItemProperties.register(Etched.ETCHED_MUSIC_DISC.get(),

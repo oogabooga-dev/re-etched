@@ -1,0 +1,100 @@
+package gg.moonflower.etched.smoke;
+
+import gg.moonflower.etched.common.item.ComplexMusicLabelItem;
+import gg.moonflower.etched.common.item.EtchedMusicDiscItem;
+import gg.moonflower.etched.common.item.EtchedMusicDiscItem.LabelPattern;
+import gg.moonflower.etched.neoforge.Etched;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+
+final class TableWorldSmoke {
+    static final BlockPos TABLE = new BlockPos(2, 100, 0);
+    private static final BlockPos BARREL = new BlockPos(0, 100, 0);
+
+    static BlockHitResult hit(BlockPos pos) {
+        return new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+    }
+
+    static void craftAndPlace(ServerLevel level, boolean reopen) {
+        if (!reopen) {
+            ItemStack plank = Items.OAK_PLANKS.getDefaultInstance();
+            CraftingInput input = CraftingInput.of(3, 2, List.of(ItemStack.EMPTY, Items.DIAMOND.getDefaultInstance(),
+                    Items.IRON_INGOT.getDefaultInstance(), plank, plank, plank));
+            var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level).orElseThrow();
+            ItemStack table = recipe.value().assemble(input, level.registryAccess());
+            check(table.is(Etched.ETCHING_TABLE_ITEM.get()), "crafting table recipe");
+            level.setBlockAndUpdate(TABLE.below(), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(TABLE, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(TABLE.south().below(), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(TABLE.south(), Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(TABLE.south().above(), Blocks.AIR.defaultBlockState());
+            var player = FakePlayerFactory.getMinecraft(level);
+            var context = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, table, hit(TABLE.below()));
+            check(Etched.ETCHING_TABLE_ITEM.get().place(context).consumesAction(), "place crafted table");
+        }
+        check(level.getBlockState(TABLE).is(Etched.ETCHING_TABLE.get()), "placed table");
+    }
+
+    static void preparePlayer(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!Boolean.getBoolean("etched.smoke.tableClient") || !(event.getEntity() instanceof ServerPlayer player)) return;
+        ServerLevel level = player.serverLevel();
+        var barrel = barrel(level);
+        player.teleportTo(level, 2.5, 100, 1.5, 180, 30);
+        player.getInventory().clearContent();
+        player.getInventory().selected = 0;
+        player.getInventory().setItem(1, barrel.getItem(1).copyWithCount(1));
+        player.getInventory().setItem(2, barrel.getItem(7).copyWithCount(1));
+    }
+
+    static void storeResult(ServerPlayer player) {
+        check(player.containerMenu.getSlot(0).getItem().isEmpty() && player.containerMenu.getSlot(1).getItem().isEmpty()
+                && player.containerMenu.getSlot(2).getItem().isEmpty(), "inputs consumed and output cleared");
+        var barrel = barrel(player.serverLevel());
+        var inv = player.getInventory();
+        int slot = 0;
+        while (slot < inv.items.size() && !inv.getItem(slot).is(Etched.ETCHED_MUSIC_DISC.get())) slot++;
+        check(slot < inv.items.size(), "disc in server inventory");
+        barrel.setItem(8, inv.removeItemNoUpdate(slot));
+        barrel.setChanged();
+        checkSavedRecording(player.serverLevel());
+    }
+
+    static void checkSavedRecording(ServerLevel level) {
+        craftAndPlace(level, true);
+        var barrel = barrel(level);
+        ItemStack result = barrel.getItem(8), label = barrel.getItem(7);
+        check(result.is(Etched.ETCHED_MUSIC_DISC.get()) && result.getCount() == 1, "recorded disc");
+        var disc = Etched.ETCHED_MUSIC_DISC.get();
+        var track = disc.getAlbum(result).orElseThrow();
+        check(disc.getTrackCount(result) == 1 && track.url().equals("minecraft:music_disc.13")
+                && track.artist().equals("Автор A") && track.title().getString().equals("Название A"), "recording and inscription");
+        check(EtchedMusicDiscItem.getPattern(result) == LabelPattern.EYE
+                && EtchedMusicDiscItem.getDiscColor(result) == Etched.BLANK_MUSIC_DISC.get().getColor(barrel.getItem(1))
+                && EtchedMusicDiscItem.getLabelPrimaryColor(result) == ComplexMusicLabelItem.getPrimaryColor(label)
+                && EtchedMusicDiscItem.getLabelSecondaryColor(result) == ComplexMusicLabelItem.getSecondaryColor(label), "disc appearance");
+    }
+
+    static BarrelBlockEntity barrel(ServerLevel level) {
+        level.getChunkAt(BARREL);
+        return (BarrelBlockEntity) level.getBlockEntity(BARREL);
+    }
+
+    private static void check(boolean value, String detail) {
+        if (!value) throw new AssertionError("Etching table: " + detail);
+    }
+}

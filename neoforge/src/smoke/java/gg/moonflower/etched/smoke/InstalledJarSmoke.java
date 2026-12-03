@@ -13,6 +13,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 public final class InstalledJarSmoke {
     public InstalledJarSmoke(IEventBus bus) {
         NeoForge.EVENT_BUS.addListener(InstalledJarSmoke::serverStarted);
+        NeoForge.EVENT_BUS.addListener(TableWorldSmoke::preparePlayer);
     }
 
     static void pass(String evidence) throws IOException {
@@ -26,10 +27,16 @@ public final class InstalledJarSmoke {
     private static void serverStarted(ServerStartedEvent event) {
         if (!event.getServer().isDedicatedServer()) return;
         try {
+            if (Boolean.getBoolean("etched.smoke.tableReopen")) {
+                TableWorldSmoke.checkSavedRecording(event.getServer().overworld());
+                pass("restored table recording from client world");
+                return;
+            }
             boolean reopen = Boolean.getBoolean("etched.smoke.reopen");
             DiscWorldSmoke.run(event.getServer().overworld(), reopen);
-            pass(reopen ? "restored discs and labels"
-                    : "stored discs and crafted labels");
+            TableWorldSmoke.craftAndPlace(event.getServer().overworld(), reopen);
+            pass(reopen ? "restored discs, labels and clones"
+                    : "crafted labels and disc copies");
         } catch (IOException e) {
             throw new IllegalStateException(e);
         } finally {

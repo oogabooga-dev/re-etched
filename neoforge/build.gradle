@@ -45,6 +45,17 @@ neoForge {
     }
     runs {
         clientSmoke { client() }
+        tableClientSmoke {
+            client()
+            programArgument '--quickPlaySingleplayer'
+            programArgument 'table-test'
+            systemProperty 'etched.smoke.tableClient', 'true'
+        }
+        tableReopenSmoke {
+            server()
+            programArgument '--nogui'
+            systemProperty 'etched.smoke.tableReopen', 'true'
+        }
         serverSmoke { server(); programArgument '--nogui' }
         serverReopenSmoke {
             server()
@@ -94,6 +105,9 @@ processResources {
         include 'models/item/music_label.json', 'models/item/complex_music_label.json'
         include 'textures/item/music_label_top.png', 'textures/item/music_label_bottom.png'
         include 'textures/gui/edit_music_label.png', 'textures/gui/label.png'
+        include 'blockstates/etching_table.json', 'models/block/etching_table.json', 'models/item/etching_table.json'
+        include 'textures/block/etching_table_*.png', 'textures/gui/container/etching_table.png', 'textures/item/empty_etching_table_slot_*.png'
+        include 'sounds.json', 'sounds/ui/etching_table/*.ogg'
     }
     from('../LICENSE') { into 'META-INF'; rename { 'LICENSE_RE-ETCHED' } }
     from('../THIRD_PARTY_NOTICES.md') { into 'META-INF' }
@@ -125,7 +139,7 @@ shadowJar {
 assemble.dependsOn shadowJar
 
 // FML discovers the production mod only from mods/. The fixture is a separate mod.
-['clientSmoke', 'serverSmoke'].each { name ->
+['clientSmoke', 'serverSmoke', 'tableClientSmoke', 'tableReopenSmoke'].each { name ->
     def runDir = layout.buildDirectory.dir("smoke/" + name)
     def stage = tasks.register("stage" + name.capitalize(), Sync) {
         from shadowJar
@@ -137,7 +151,7 @@ assemble.dependsOn shadowJar
         doFirst {
             def dir = runDir.get().asFile
             project.delete(new File(dir, 'result.txt'))
-            if (name == 'serverSmoke') {
+            if (name in ['serverSmoke', 'tableReopenSmoke']) {
                 new File(dir, 'eula.txt').text = 'eula=true\n'
                 new File(dir, 'server.properties').text = 'server-ip=127.0.0.1\nserver-port=0\nview-distance=2\nsimulation-distance=2\n'
             } else {
@@ -157,3 +171,20 @@ assemble.dependsOn shadowJar
     }
 }
 
+// Both copies are disposable worlds under build/smoke. Copy only after clean shutdown.
+def stageTableClientWorld = tasks.register('stageTableClientWorld', Sync) {
+    dependsOn 'runServerReopenSmoke'
+    from layout.buildDirectory.dir('smoke/serverSmoke/world')
+    into layout.buildDirectory.dir('smoke/tableClientSmoke/saves/table-test')
+    exclude 'session.lock'
+}
+tasks.named('runTableClientSmoke') {
+    dependsOn stageTableClientWorld
+}
+def stageTableReopenWorld = tasks.register('stageTableReopenWorld', Sync) {
+    dependsOn 'runTableClientSmoke'
+    from layout.buildDirectory.dir('smoke/tableClientSmoke/saves/table-test')
+    into layout.buildDirectory.dir('smoke/tableReopenSmoke/world')
+    exclude 'session.lock'
+}
+tasks.named('runTableReopenSmoke') { dependsOn stageTableReopenWorld }

@@ -1,11 +1,23 @@
 package gg.moonflower.etched.neoforge;
 
 import gg.moonflower.etched.common.item.BlankMusicDiscItem;
+import gg.moonflower.etched.common.block.EtchingTableBlock;
+import gg.moonflower.etched.common.menu.EtchingMenu;
+import gg.moonflower.etched.common.network.play.EtchLocalSoundPacket;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import gg.moonflower.etched.common.item.EtchedMusicDiscItem;
 import gg.moonflower.etched.common.item.MusicLabelItem;
 import gg.moonflower.etched.common.item.ComplexMusicLabelItem;
 import gg.moonflower.etched.common.network.play.ServerboundEditMusicLabelPacket;
 import gg.moonflower.etched.common.recipe.ComplexMusicLabelRecipe;
+import gg.moonflower.etched.common.recipe.MusicDiscCloningRecipe;
 import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -26,11 +38,23 @@ import java.util.function.Supplier;
 @Mod("etched")
 public final class Etched {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("etched");
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks("etched");
+    private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, "etched");
+    private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, "etched");
+    public static final DeferredBlock<EtchingTableBlock> ETCHING_TABLE = BLOCKS.register("etching_table", () ->
+            new EtchingTableBlock(BlockBehaviour.Properties.of().mapColor(MapColor.PODZOL).strength(2.5F).sound(SoundType.WOOD)));
+    public static final DeferredItem<BlockItem> ETCHING_TABLE_ITEM = ITEMS.registerSimpleBlockItem(ETCHING_TABLE);
+    public static final Supplier<MenuType<EtchingMenu>> ETCHING_MENU = MENUS.register("etching_table",
+            () -> new MenuType<>(EtchingMenu::new, FeatureFlags.VANILLA_SET));
+    public static final Supplier<SoundEvent> UI_ETCHER_TAKE_RESULT = SOUNDS.register("ui.etching_table.take_result",
+            SoundEvent::createVariableRangeEvent);
     private static final DeferredRegister<RecipeSerializer<?>> RECIPES = DeferredRegister.create(Registries.RECIPE_SERIALIZER, "etched");
     public static final DeferredItem<MusicLabelItem> MUSIC_LABEL = ITEMS.registerItem("music_label", MusicLabelItem::new);
     public static final DeferredItem<ComplexMusicLabelItem> COMPLEX_MUSIC_LABEL = ITEMS.registerItem("complex_music_label", ComplexMusicLabelItem::new);
     public static final Supplier<SimpleCraftingRecipeSerializer<ComplexMusicLabelRecipe>> COMPLEX_LABEL_RECIPE =
             RECIPES.register("complex_music_label", () -> new SimpleCraftingRecipeSerializer<>(ComplexMusicLabelRecipe::new));
+    public static final Supplier<SimpleCraftingRecipeSerializer<MusicDiscCloningRecipe>> CLONE_MUSIC_DISC =
+            RECIPES.register("music_disc_cloning", () -> new SimpleCraftingRecipeSerializer<>(MusicDiscCloningRecipe::new));
     private static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, "etched");
     public static final DeferredItem<BlankMusicDiscItem> BLANK_MUSIC_DISC =
@@ -48,9 +72,13 @@ public final class Etched {
 
     public Etched(IEventBus bus, ModContainer container) {
         COMPONENTS.register(bus);
+        BLOCKS.register(bus);
+        MENUS.register(bus);
+        SOUNDS.register(bus);
         ITEMS.register(bus);
         RECIPES.register(bus);
         bus.addListener(ServerboundEditMusicLabelPacket::register);
+        bus.addListener(EtchLocalSoundPacket::register);
         bus.addListener(Etched::commonSetup);
         bus.addListener(Etched::creativeTab);
     }
@@ -63,6 +91,9 @@ public final class Etched {
     }
 
     private static void creativeTab(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
+            event.accept(ETCHING_TABLE_ITEM.get());
+        }
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(MUSIC_LABEL.get());
             event.accept(BLANK_MUSIC_DISC.get());
