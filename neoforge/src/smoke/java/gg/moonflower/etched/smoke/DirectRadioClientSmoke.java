@@ -220,8 +220,8 @@ public enum DirectRadioClientSmoke {
                 if (prefix.length != size) throw new AssertionError("Short " + name() + " fixture");
                 for (int i = 0; i < 2; i++) {
                     if (playlist != null) {
-                        serveResponse(listener, playlist.path(), "200 OK", playlist.contentType(), playlist.body());
-                        serveResponse(listener, "/stations/unavailable", "503 Service Unavailable", "text/plain", "");
+                        serveResponse(listener, playlist.path(), "200 OK", playlist.contentType(), playlist.body().getBytes(StandardCharsets.UTF_8));
+                        serveResponse(listener, "/stations/unavailable", "503 Service Unavailable", "text/plain", new byte[0]);
                     }
                     try (Socket client = listener.accept()) {
                         var input = readRequest(client, path, this == ICY);
@@ -244,12 +244,11 @@ public enum DirectRadioClientSmoke {
         });
     }
 
-    private static void serveResponse(ServerSocket listener, String path, String status, String type, String body)
+    static void serveResponse(ServerSocket listener, String path, String status, String type, byte[] bytes)
             throws IOException {
         try (Socket client = listener.accept()) {
             readRequest(client, path, false);
             var output = client.getOutputStream();
-            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             output.write(("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: "
                     + bytes.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
             output.write(bytes);

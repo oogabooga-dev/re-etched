@@ -32,7 +32,8 @@ for (name in ['RadioPlaybackManager', 'RadioPlaybackEffects', 'RadioPlaybackStat
 sharedSources.include radioPackage + 'net/*.java', radioPackage + 'stream/RadioPcmBuffer.java',
         radioPackage + 'stream/RadioBufferedInputStream.java', radioPackage + 'stream/RadioStreamException.java',
         radioPackage + 'stream/IcyInputStream.java', 'gg/moonflower/etched/api/sound/SoundStopListener.java'
-for (name in ['DirectRadioSourceResolver', 'RadioResolveLimits', 'RadioResolutionBudget', 'RadioHttpStatus',
+for (name in ['BandcampRadioSourceResolver', 'CompositeRadioSourceResolver', 'DirectRadioSourceResolver',
+              'RadioResolveLimits', 'RadioResolutionBudget', 'RadioHttpStatus',
               'RadioResolvedSource', 'RadioSourceException', 'RadioSourceProgram', 'RadioSourceProgramResolver',
               'M3uRadioPlaylistParser', 'PlsRadioPlaylistParser', 'RadioPlaylistEntry', 'RadioPlaylistUris']) {
     sharedSources.include radioPackage + 'source/' + name + '.java'
@@ -45,6 +46,7 @@ sourceSets.test.java {
                   'stream/RadioBufferedInputStreamTest', 'stream/RadioPcmBufferTest', 'net/RadioHttpTransportImplTest',
                   'net/TestHttpServer', 'net/DefaultRadioNetworkPolicyTest', 'net/DirectRadioSourceResolverOwnershipTest',
                   'source/RadioPlaylistParserTest', 'source/DirectRadioSourceResolverTest', 'source/DirectRadioSourceProgramTest',
+                  'net/BandcampRadioSourceResolverTest', 'source/CompositeRadioSourceResolverTest',
                   'source/RadioResolutionBudgetTest', 'source/DirectRadioSourceResolverSharedBudgetTest']) {
         include radioPackage + name + '.java'
     }
@@ -84,6 +86,7 @@ neoForge {
             programArgument '--quickPlaySingleplayer'
             programArgument 'table-test'
             systemProperty 'etched.smoke.tableClient', 'true'
+            systemProperty 'jdk.net.hosts.file', file('src/smoke/hosts').absolutePath
         }
         tableReopenSmoke {
             server()

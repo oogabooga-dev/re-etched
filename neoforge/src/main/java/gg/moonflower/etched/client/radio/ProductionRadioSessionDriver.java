@@ -1,6 +1,8 @@
 package gg.moonflower.etched.client.radio;
 
 import gg.moonflower.etched.client.radio.sound.RadioSoundInstance;
+import gg.moonflower.etched.client.radio.source.BandcampRadioSourceResolver;
+import gg.moonflower.etched.client.radio.source.CompositeRadioSourceResolver;
 import gg.moonflower.etched.client.radio.source.DirectRadioSourceResolver;
 import gg.moonflower.etched.client.radio.source.RadioResolveContext;
 import gg.moonflower.etched.client.radio.source.RadioResolvedSource;
@@ -58,7 +60,9 @@ public final class ProductionRadioSessionDriver implements RadioPlaybackManager.
     private boolean closed;
 
     public ProductionRadioSessionDriver() {
-        this(new DirectRadioSourceResolver(),
+        this(new CompositeRadioSourceResolver(List.of(
+                        new BandcampRadioSourceResolver(),
+                        new DirectRadioSourceResolver())),
                 RadioResolveContext::createDefault,
                 boundedExecutor("Etched radio resolver", 2),
                 boundedExecutor("Etched radio producer", 8),
