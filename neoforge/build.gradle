@@ -32,7 +32,8 @@ for (name in ['RadioPlaybackManager', 'RadioPlaybackEffects', 'RadioPlaybackStat
 sharedSources.include radioPackage + 'net/*.java', radioPackage + 'stream/RadioPcmBuffer.java',
         radioPackage + 'stream/RadioBufferedInputStream.java', radioPackage + 'stream/RadioStreamException.java',
         radioPackage + 'stream/IcyInputStream.java', 'gg/moonflower/etched/api/sound/SoundStopListener.java'
-for (name in ['BandcampRadioSourceResolver', 'CompositeRadioSourceResolver', 'DirectRadioSourceResolver',
+for (name in ['SoundCloudRadioSourceResolver', 'SoundCloudHlsSource', 'FragmentedMp4Aac',
+              'BandcampRadioSourceResolver', 'CompositeRadioSourceResolver', 'DirectRadioSourceResolver',
               'RadioResolveLimits', 'RadioResolutionBudget', 'RadioHttpStatus',
               'RadioResolvedSource', 'RadioSourceException', 'RadioSourceProgram', 'RadioSourceProgramResolver',
               'M3uRadioPlaylistParser', 'PlsRadioPlaylistParser', 'RadioPlaylistEntry', 'RadioPlaylistUris']) {
@@ -41,11 +42,15 @@ for (name in ['BandcampRadioSourceResolver', 'CompositeRadioSourceResolver', 'Di
 sourceSets.main.java.source(sharedSources)
 sourceSets.test.java {
     srcDir '../src/test/java'
+    // Two shared SoundCloud tests exercise the decoder through the 4.x disc loader.
+    srcDir '../src/main/java'
+    include radioPackage + 'RecordStreamLoader.java'
     for (name in ['RadioCancellationTest', 'RadioSessionTest', 'RadioReconnectPolicyTest', 'RadioConnectionSchedulerTest',
                   'RadioStatusMessagesTest', 'stream/IcyInputStreamTest', 'stream/RadioStreamPipelineTest',
                   'stream/RadioBufferedInputStreamTest', 'stream/RadioPcmBufferTest', 'net/RadioHttpTransportImplTest',
                   'net/TestHttpServer', 'net/DefaultRadioNetworkPolicyTest', 'net/DirectRadioSourceResolverOwnershipTest',
                   'source/RadioPlaylistParserTest', 'source/DirectRadioSourceResolverTest', 'source/DirectRadioSourceProgramTest',
+                  'source/SoundCloudRadioSourceResolverTest', 'source/SoundCloudHlsSourceTest',
                   'net/BandcampRadioSourceResolverTest', 'source/CompositeRadioSourceResolverTest',
                   'source/RadioResolutionBudgetTest', 'source/DirectRadioSourceResolverSharedBudgetTest']) {
         include radioPackage + name + '.java'
@@ -64,6 +69,10 @@ sourceSets { smoke }
 sourceSets.smoke.compileClasspath += sourceSets.main.output
 tasks.named('processSmokeResources') {
     from('../src/test/resources/gg/moonflower/etched/client/radio/audio/stereo-long.mp3') { into 'audio' }
+    from('../src/test/resources/gg/moonflower/etched/client/radio/audio/aac') {
+        include '*.m3u8', '*.mp4', '*.m4s'
+        into 'audio/aac'
+    }
     from('../src/test/resources/gg/moonflower/etched/client/radio/audio/mono.mp3') { into 'audio' }
 }
 

@@ -117,8 +117,9 @@ public final class RadioStreamPipeline {
             decoded = switch (source.format()) {
                 case MP3 -> new RadioMp3AudioStream(audioBody);
                 case OGG -> new RadioOggAudioStream(audioBody);
-                default -> throw new RadioStreamException(RadioFailure.Code.UNSUPPORTED_AUDIO, false,
-                        "Expected an MP3 or Ogg/Vorbis station", null);
+                case AAC -> new RadioAacAudioStream(audioBody);
+                case WAV -> throw new RadioStreamException(RadioFailure.Code.UNSUPPORTED_AUDIO, false,
+                        "WAV radio is not supported", null);
             };
             cancellation.throwIfCancelled();
             return forceStereo ? decoded : new RadioMonoAudioStream(decoded);

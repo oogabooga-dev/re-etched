@@ -11,3 +11,5 @@ type="required"
 versionRange="[4.3.1-dev]"
 ordering="AFTER"
 side="BOTH"
+[[mixins]]
+config="etched-smoke.mixins.json"

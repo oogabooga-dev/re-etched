@@ -9,6 +9,7 @@ import gg.moonflower.etched.client.radio.source.RadioResolvedSource;
 import gg.moonflower.etched.client.radio.source.RadioSourceException;
 import gg.moonflower.etched.client.radio.source.RadioSourceProgram;
 import gg.moonflower.etched.client.radio.source.RadioSourceProgramResolver;
+import gg.moonflower.etched.client.radio.source.SoundCloudRadioSourceResolver;
 import gg.moonflower.etched.client.radio.stream.RadioAudioStream;
 import gg.moonflower.etched.client.radio.stream.RadioStreamPipeline;
 import gg.moonflower.etched.client.radio.stream.RadioStreamException;
@@ -61,6 +62,7 @@ public final class ProductionRadioSessionDriver implements RadioPlaybackManager.
 
     public ProductionRadioSessionDriver() {
         this(new CompositeRadioSourceResolver(List.of(
+                        new SoundCloudRadioSourceResolver(),
                         new BandcampRadioSourceResolver(),
                         new DirectRadioSourceResolver())),
                 RadioResolveContext::createDefault,

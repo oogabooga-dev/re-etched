@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "gg.moonflower.etched.smoke.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["SoundCloudFixtureMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

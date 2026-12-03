@@ -14,39 +14,48 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 
-/** Exercises the installed provider through the placed radio with loopback-only Bandcamp pages. */
-final class BandcampRadioSmoke {
+/** Exercises the installed providers through the placed radio with loopback-only Bandcamp and SoundCloud responses. */
+final class ProviderRadioSmoke {
+    private record Program(String url, List<String> titles) {}
+
     private static final String TRACK = "/track/only";
     private static final String ALBUM = "/album/pair";
     private static final List<String> observedTitles = new ArrayList<>();
-    private static String base;
-    private static String page;
+    private static List<Program> programs;
+    private static int programIndex;
     private static CompletableFuture<Void> responses;
     private static CompletableFuture<Void> worldChange;
     private static int ticks;
 
     static boolean tick(Minecraft game) throws IOException {
-        if (++ticks > 1200) throw new AssertionError("Bandcamp timed out at " + page + ", titles " + observedTitles);
+        if (++ticks > 1200) throw new AssertionError("Provider radio timed out at program " + programIndex + ", titles " + observedTitles);
         if (responses == null) {
             var listener = new ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"));
             listener.setSoTimeout(45_000);
-            base = "http://etched-smoke.bandcamp.com:" + listener.getLocalPort();
-            responses = CompletableFuture.runAsync(() -> serve(listener));
-            tune(game, TRACK);
+            String base = "http://etched-smoke.bandcamp.com:" + listener.getLocalPort();
+            programs = List.of(new Program(base + TRACK, List.of("Only")),
+                    new Program(base + ALBUM, List.of("First & One", "Second")),
+                    new Program(SoundCloudRadioFixture.SET_URL, List.of("Progressive MP3", "Segmented AAC")));
+            responses = CompletableFuture.runAsync(() -> {
+                serveBandcamp(listener);
+                SoundCloudRadioFixture.serveSet();
+            });
+            tune(game);
             return false;
         }
         if (responses.isCompletedExceptionally()) responses.join();
         if (!worldChange.isDone()) return false;
         worldChange.join();
         var pos = RadioWorldSmoke.STOPPED;
-        if (page == null) {
+        if (programIndex == programs.size()) {
             var radio = RadioWorldSmoke.radio(game.level, pos);
             return RadioWorldSmoke.SECOND.equals(radio.getUrl()) && !radio.isManuallyEnabled();
         }
+        var program = programs.get(programIndex);
         var playback = RadioPlaybackManager.getInstance();
         var snapshot = playback.getSessionSnapshot(new RadioKey(game.level.dimension(), pos)).orElse(null);
-        if (snapshot == null || !(base + page).equals(snapshot.source())) return false;
-        if (snapshot.failure() != null) throw new AssertionError("Bandcamp playback failed: " + snapshot.failure());
+        if (snapshot == null || !program.url().equals(snapshot.source())) return false;
+        if (snapshot.failure() != null) throw new AssertionError("Provider playback failed: " + snapshot.failure());
         if (snapshot.state() == RadioPlaybackState.PLAYING && snapshot.streamTitle() != null) {
             var overlay = ((GuiAccessor) game.gui).getOverlayMessageString();
             String title = snapshot.streamTitle();
@@ -56,14 +65,14 @@ final class BandcampRadioSmoke {
             }
         }
         if (snapshot.state() != RadioPlaybackState.STOPPED) return false;
-        var expected = TRACK.equals(page) ? List.of("Only") : List.of("First & One", "Second");
-        if (!expected.equals(observedTitles)) throw new AssertionError("Bandcamp " + page + " played " + observedTitles);
-        com.mojang.logging.LogUtils.getLogger().info("Bandcamp radio completed {} with HUD titles {}", page, observedTitles);
-        if (TRACK.equals(page)) {
-            tune(game, ALBUM);
+        if (!program.titles().equals(observedTitles)) {
+            throw new AssertionError(program.url() + " played " + observedTitles);
+        }
+        com.mojang.logging.LogUtils.getLogger().info("Radio completed {} with HUD titles {}", program.url(), observedTitles);
+        if (++programIndex < programs.size()) {
+            tune(game);
         } else {
             responses.join();
-            page = null;
             var server = game.getSingleplayerServer();
             worldChange = server.submit(() -> {
                 var radio = RadioWorldSmoke.radio(server.overworld(), pos);
@@ -74,16 +83,16 @@ final class BandcampRadioSmoke {
         return false;
     }
 
-    private static void tune(Minecraft game, String nextPage) {
-        page = nextPage;
+    private static void tune(Minecraft game) {
+        String url = programs.get(programIndex).url();
         observedTitles.clear();
         var server = game.getSingleplayerServer();
         worldChange = server.submit(() -> RadioWorldSmoke.radio(server.overworld(), RadioWorldSmoke.STOPPED)
-                .setUrl(base + nextPage));
+                .setUrl(url));
     }
 
-    private static void serve(ServerSocket listener) {
-        try (listener; var input = Objects.requireNonNull(BandcampRadioSmoke.class.getResourceAsStream("/audio/stereo-long.mp3"))) {
+    private static void serveBandcamp(ServerSocket listener) {
+        try (listener; var input = Objects.requireNonNull(ProviderRadioSmoke.class.getResourceAsStream("/audio/stereo-long.mp3"))) {
             byte[] mp3 = input.readAllBytes();
             String media = "http://127.0.0.1:" + listener.getLocalPort();
             String only = track("Only", "/track/only", media + "/only.mp3");
