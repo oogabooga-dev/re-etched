@@ -1,6 +1,7 @@
 {
   "values": [
     "etched:album_jukebox",
-    "minecraft:jukebox"
+    "minecraft:jukebox",
+    "etched:radio"
   ]
 }

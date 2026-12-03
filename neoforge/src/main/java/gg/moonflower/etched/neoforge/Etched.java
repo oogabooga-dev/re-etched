@@ -7,6 +7,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.Unit;
 import gg.moonflower.etched.common.block.EtchingTableBlock;
 import gg.moonflower.etched.common.block.AlbumJukeboxBlock;
+import gg.moonflower.etched.common.block.RadioBlock;
+import gg.moonflower.etched.common.blockentity.RadioBlockEntity;
 import gg.moonflower.etched.common.blockentity.AlbumJukeboxBlockEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -66,6 +68,11 @@ public final class Etched {
     public static final DeferredItem<BlockItem> ALBUM_JUKEBOX_ITEM = ITEMS.registerSimpleBlockItem(ALBUM_JUKEBOX);
     public static final Supplier<BlockEntityType<AlbumJukeboxBlockEntity>> ALBUM_JUKEBOX_BE = BLOCK_ENTITIES.register("album_jukebox",
             () -> BlockEntityType.Builder.of(AlbumJukeboxBlockEntity::new, ALBUM_JUKEBOX.get()).build(null));
+    public static final DeferredBlock<RadioBlock> RADIO = BLOCKS.register("radio",
+            () -> new RadioBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.JUKEBOX).noOcclusion()));
+    public static final DeferredItem<BlockItem> RADIO_ITEM = ITEMS.registerSimpleBlockItem(RADIO);
+    public static final Supplier<BlockEntityType<RadioBlockEntity>> RADIO_BE = BLOCK_ENTITIES.register("radio",
+            () -> BlockEntityType.Builder.of(RadioBlockEntity::new, RADIO.get()).build(null));
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, "etched");
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, "etched");
     public static final DeferredBlock<EtchingTableBlock> ETCHING_TABLE = BLOCKS.register("etching_table", () ->
@@ -170,6 +177,7 @@ public final class Etched {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(ETCHING_TABLE_ITEM.get());
             event.accept(ALBUM_JUKEBOX_ITEM.get());
+            event.accept(RADIO_ITEM.get());
         }
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(BOOMBOX.get());

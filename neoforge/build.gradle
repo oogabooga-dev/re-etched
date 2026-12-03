@@ -9,18 +9,21 @@ base.archivesName = 're-etched-neoforge-1.21.1'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 repositories { mavenCentral() }
 
-// Compile the original decoders directly while the game-facing 4.x code is ported.
+// Compile compatible 4.x sources directly while porting the game-facing code.
 def streamPackage = 'gg/moonflower/etched/client/radio/stream/'
-def sharedAudio = objects.sourceDirectorySet('sharedAudio', '4.x audio streams')
-sharedAudio.srcDir '../src/main/java'
+def sharedSources = objects.sourceDirectorySet('sharedSources', 'Shared 4.x sources')
+sharedSources.srcDir '../src/main/java'
 for (name in ['RadioAudioStream', 'AbstractRadioAudioStream', 'RadioMp3AudioStream',
               'RadioAacAudioStream', 'RadioMonoAudioStream']) {
-    sharedAudio.include streamPackage + name + '.java'
+    sharedSources.include streamPackage + name + '.java'
 }
-sharedAudio.include 'gg/moonflower/etched/api/sound/stream/MonoWrapper.java'
-sourceSets.main.java.source(sharedAudio)
+sharedSources.include 'gg/moonflower/etched/api/sound/stream/MonoWrapper.java'
+sharedSources.include 'gg/moonflower/etched/common/blockentity/RadioControlState.java',
+        'gg/moonflower/etched/common/radio/RadioConfiguration.java'
+sourceSets.main.java.source(sharedSources)
 sourceSets.test.java {
     srcDir '../src/test/java'
+    include 'gg/moonflower/etched/common/blockentity/RadioControlStateTest.java', 'gg/moonflower/etched/common/radio/RadioConfigurationTest.java'
     include streamPackage + 'RadioMp3AudioStreamTest.java', streamPackage + 'RadioMonoAudioStreamTest.java'
     include 'gg/moonflower/etched/api/record/TrackDataCharacterizationTest.java'
     include 'gg/moonflower/etched/common/network/play/LabelEditCodecTest.java'
@@ -115,6 +118,7 @@ processResources {
         include 'models/item/music_label.json', 'models/item/complex_music_label.json'
         include 'textures/item/music_label_top.png', 'textures/item/music_label_bottom.png'
         include 'textures/gui/edit_music_label.png', 'textures/gui/label.png'
+        include 'models/block/radio*.json', 'models/item/radio.json', 'textures/block/radio*.png', 'textures/item/radio.png'
         include 'blockstates/album_jukebox.json', 'models/block/album_jukebox*.json', 'models/item/album_jukebox.json', 'textures/block/album_jukebox*.png'
         include 'blockstates/etching_table.json', 'models/block/etching_table.json', 'models/item/etching_table.json'
         include 'textures/block/etching_table_*.png', 'textures/gui/container/etching_table.png', 'textures/item/empty_etching_table_slot_*.png'

@@ -1,0 +1,91 @@
+package gg.moonflower.etched.common.block;
+
+import com.mojang.serialization.MapCodec;
+import gg.moonflower.etched.common.blockentity.RadioBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.state.properties.RotationSegment;
+import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+public final class RadioBlock extends BaseEntityBlock {
+    public static final MapCodec<RadioBlock> CODEC = simpleCodec(RadioBlock::new);
+    public static final IntegerProperty ROTATION = BlockStateProperties.ROTATION_16;
+    public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
+    private static final VoxelShape X_SHAPE = Block.box(5, 0, 2, 11, 8, 14);
+    private static final VoxelShape Z_SHAPE = Block.box(2, 0, 5, 14, 8, 11);
+    private static final VoxelShape ROTATED_SHAPE = Block.box(3, 0, 3, 13, 8, 13);
+
+    public RadioBlock(Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(ROTATION, 0).setValue(POWERED, false));
+    }
+
+    @Override
+    public MapCodec<RadioBlock> codec() { return CODEC; }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(ROTATION, POWERED);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(ROTATION, RotationSegment.convertToSegment(context.getRotation() + 180F))
+                .setValue(POWERED, context.getLevel().hasNeighborSignal(context.getClickedPos()));
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos neighbor, boolean moving) {
+        if (level.isClientSide) return;
+        boolean powered = level.hasNeighborSignal(pos);
+        if (powered != state.getValue(POWERED)) level.setBlock(pos, state.setValue(POWERED, powered), Block.UPDATE_CLIENTS);
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(ROTATION, rotation.rotate(state.getValue(ROTATION), 16));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.setValue(ROTATION, mirror.mirror(state.getValue(ROTATION), 16));
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return switch (state.getValue(ROTATION) % 8) {
+            case 0 -> Z_SHAPE;
+            case 4 -> X_SHAPE;
+            default -> ROTATED_SHAPE;
+        };
+    }
+
+    @Override
+    protected boolean useShapeForLightOcclusion(BlockState state) { return true; }
+
+    @Override
+    protected boolean isPathfindable(BlockState state, PathComputationType type) { return false; }
+
+    @Override
+    protected RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
+
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new RadioBlockEntity(pos, state);
+    }
+}
