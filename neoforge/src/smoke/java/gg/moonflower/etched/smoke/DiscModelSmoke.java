@@ -18,6 +18,7 @@ import net.minecraft.world.item.component.DyedItemColor;
 
 final class DiscModelSmoke {
     static void run(Minecraft client) {
+        checkLayers(client, Etched.ALBUM_COVER.toStack(), Map.of(0, "etched:item/default_album_cover"));
         ItemStack simple = Etched.MUSIC_LABEL.toStack(), complex = Etched.COMPLEX_MUSIC_LABEL.toStack();
         simple.set(DataComponents.DYED_COLOR, new DyedItemColor(0x102030, true));
         ComplexMusicLabelItem.setColor(complex, 0x123456, 0xABCDEF);

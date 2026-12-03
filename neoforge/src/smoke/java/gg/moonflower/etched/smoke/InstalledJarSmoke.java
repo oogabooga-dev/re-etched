@@ -4,14 +4,22 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import net.neoforged.fml.ModList;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.JukeboxSongs;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
 @Mod("etched_smoke")
 public final class InstalledJarSmoke {
+    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("etched_smoke");
+    static final DeferredItem<Item> SAMPLE_DISC = ITEMS.registerSimpleItem("records/sample", new Item.Properties().jukeboxPlayable(JukeboxSongs.CAT));
+
     public InstalledJarSmoke(IEventBus bus) {
+        ITEMS.register(bus);
         NeoForge.EVENT_BUS.addListener(InstalledJarSmoke::serverStarted);
         NeoForge.EVENT_BUS.addListener(TableWorldSmoke::preparePlayer);
     }
@@ -29,14 +37,16 @@ public final class InstalledJarSmoke {
         try {
             if (Boolean.getBoolean("etched.smoke.tableReopen")) {
                 TableWorldSmoke.checkSavedRecording(event.getServer().overworld());
-                pass("restored table recording from client world");
+                AlbumMenuWorldSmoke.checkSaved(event.getServer().overworld());
+                AlbumMenuWorldSmoke.checkEnabledMode(event.getServer().overworld());
+                pass("restored table recording, and album menu contents and artwork from client world");
                 return;
             }
             boolean reopen = Boolean.getBoolean("etched.smoke.reopen");
             DiscWorldSmoke.run(event.getServer().overworld(), reopen);
             TableWorldSmoke.craftAndPlace(event.getServer().overworld(), reopen);
-            pass(reopen ? "restored discs, labels and clones"
-                    : "crafted labels and disc copies");
+            pass(reopen ? "restored discs, labels and clones; extracted both album records after restart; nine-disc limit, inventory codec, bulk return and both grindstone results passed"
+                    : "crafted labels, disc copies and album cover; inserted two distinct recordings; reset artwork in both grindstone slots");
         } catch (IOException e) {
             throw new IllegalStateException(e);
         } finally {

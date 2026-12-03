@@ -40,6 +40,7 @@ public final class ClientAudioSmoke {
         Minecraft client = Minecraft.getInstance();
         if (Boolean.getBoolean("etched.smoke.tableClient") || finished || !(client.screen instanceof TitleScreen) || client.getOverlay() != null) return;
         if (current == null) {
+            if (!AlbumModelSmoke.checkPackReloads(client)) return;
             DiscModelSmoke.run(client);
             start(client, "mono.mp3");
         } else if (current.playing) {
@@ -47,7 +48,7 @@ public final class ClientAudioSmoke {
             if (current.file.equals("mono.mp3")) {
                 start(client, "tone.aac");
             } else {
-                InstalledJarSmoke.pass("label editors, models and tints; blank and six disc models/tints; MP3 and AAC-LC on playing OpenAL channels");
+                InstalledJarSmoke.pass("album models before, during and after resource pack override; label editors, models and tints; blank and six disc models/tints; MP3 and AAC-LC on playing OpenAL channels");
                 finished = true;
                 client.stop();
             }

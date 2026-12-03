@@ -95,6 +95,7 @@ processResources {
     inputs.property 'mod_version', project.version
     filesMatching('META-INF/neoforge.mods.toml') { expand mod_version: project.version }
     from('../src/main/resources') { include 'META-INF/licenses/**', 're-etched.logo.png' }
+    from('../src/main/resources') { include 'assets/minecraft/models/item/etched_album_cover/*.json' }
     from('../src/main/resources/assets/etched') {
         into 'assets/etched'
         include 'models/item/*music_disc.json', 'textures/item/blank_music_disc.png', 'textures/item/etched_music_disc.png', 'lang/*.json'
@@ -102,6 +103,8 @@ processResources {
             include "textures/item/${pattern}_label_top.png", "textures/item/${pattern}_label_bottom.png"
         }
         include 'textures/item/gold_label.png'
+        include 'models/item/etched_album_cover/*.json', 'textures/item/default_album_cover.png',
+                'textures/item/vanilla_album_cover.png', 'textures/item/blank_album_cover.png'
         include 'models/item/music_label.json', 'models/item/complex_music_label.json'
         include 'textures/item/music_label_top.png', 'textures/item/music_label_bottom.png'
         include 'textures/gui/edit_music_label.png', 'textures/gui/label.png'
@@ -171,6 +174,12 @@ assemble.dependsOn shadowJar
     }
 }
 
+def stageCoverPack = tasks.register('stageCoverPack', Sync) {
+    from 'src/smoke/cover-pack'
+    into layout.buildDirectory.dir('smoke/clientSmoke/resourcepacks/etched-cover-smoke')
+}
+tasks.named('runClientSmoke') { dependsOn stageCoverPack }
+
 // Both copies are disposable worlds under build/smoke. Copy only after clean shutdown.
 def stageTableClientWorld = tasks.register('stageTableClientWorld', Sync) {
     dependsOn 'runServerReopenSmoke'
@@ -180,6 +189,11 @@ def stageTableClientWorld = tasks.register('stageTableClientWorld', Sync) {
 }
 tasks.named('runTableClientSmoke') {
     dependsOn stageTableClientWorld
+    doFirst {
+        def config = layout.buildDirectory.file('smoke/tableClientSmoke/saves/table-test/serverconfig/etched-server.toml').get().asFile
+        config.parentFile.mkdirs()
+        config.text = '["Album Cover"]\n"Use album cover menu" = true\n'
+    }
 }
 def stageTableReopenWorld = tasks.register('stageTableReopenWorld', Sync) {
     dependsOn 'runTableClientSmoke'

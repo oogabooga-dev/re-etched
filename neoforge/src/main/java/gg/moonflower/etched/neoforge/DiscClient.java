@@ -2,6 +2,7 @@ package gg.moonflower.etched.neoforge;
 
 import gg.moonflower.etched.common.item.EtchedMusicDiscItem;
 import gg.moonflower.etched.client.screen.EtchingScreen;
+import gg.moonflower.etched.client.screen.AlbumCoverScreen;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import gg.moonflower.etched.common.item.ComplexMusicLabelItem;
 import gg.moonflower.etched.common.item.MusicLabelItem;
@@ -18,6 +19,7 @@ import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 public final class DiscClient {
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(Etched.ALBUM_COVER_MENU.get(), AlbumCoverScreen::new);
         event.register(Etched.ETCHING_MENU.get(), EtchingScreen::new);
     }
 

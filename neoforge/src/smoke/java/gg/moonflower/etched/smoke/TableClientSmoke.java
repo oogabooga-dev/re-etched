@@ -5,6 +5,8 @@ import gg.moonflower.etched.common.item.EtchedMusicDiscItem;
 import gg.moonflower.etched.common.item.EtchedMusicDiscItem.LabelPattern;
 import gg.moonflower.etched.neoforge.Etched;
 import java.io.IOException;
+import java.util.Map;
+import gg.moonflower.etched.common.item.AlbumCoverItem;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
@@ -17,7 +19,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 @EventBusSubscriber(modid = "etched_smoke", value = Dist.CLIENT)
 public final class TableClientSmoke {
-    private enum Step { OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, DONE }
+    private enum Step { OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, COVER, DONE }
     private static Step step = Step.OPEN;
     private static int ticks;
     private static Step lastStep;
@@ -34,9 +36,19 @@ public final class TableClientSmoke {
         if (++ticks > 4800) throw new AssertionError("Timed out at table step " + step + ", screen " + game.screen);
         var player = game.player;
         if (player == null || game.level == null || game.gameMode == null || game.getOverlay() != null) return;
+        if (step == Step.COVER) {
+            if (AlbumMenuClientSmoke.tick(game)) finish(game);
+            return;
+        }
         if (step == Step.OPEN) {
             if (game.screen != null || !game.level.getBlockState(TableWorldSmoke.TABLE).is(Etched.ETCHING_TABLE.get())
                     || !player.getInventory().getItem(2).is(Etched.COMPLEX_MUSIC_LABEL.get())) return;
+            var resetCover = player.getInventory().getItem(4);
+            if (!resetCover.is(Etched.ALBUM_COVER.get())) return;
+            if (AlbumCoverItem.getRecords(resetCover).size() != 2 || AlbumCoverItem.getCoverStack(resetCover).isPresent()) {
+                throw new AssertionError("Unexpected synchronized grindstone result");
+            }
+            DiscModelSmoke.checkLayers(game, resetCover, Map.of(0, "etched:item/default_album_cover"));
             game.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, TableWorldSmoke.hit(TableWorldSmoke.TABLE));
             step = Step.INSERT;
             return;
@@ -85,13 +97,13 @@ public final class TableClientSmoke {
                 if (!saved.isDone()) return;
                 saved.join();
                 player.closeContainer();
-                finish(game);
+                step = Step.COVER;
             }
         }
     }
 
     private static void finish(Minecraft game) throws IOException {
-        InstalledJarSmoke.pass("recorded a local disc at the etching table");
+        InstalledJarSmoke.pass("recorded a disc and edited an album cover");
         step = Step.DONE;
         game.stop();
     }

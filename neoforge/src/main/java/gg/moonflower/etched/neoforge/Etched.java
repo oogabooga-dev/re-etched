@@ -1,8 +1,10 @@
 package gg.moonflower.etched.neoforge;
 
+import gg.moonflower.etched.common.item.AlbumCoverItem;
 import gg.moonflower.etched.common.item.BlankMusicDiscItem;
 import gg.moonflower.etched.common.block.EtchingTableBlock;
 import gg.moonflower.etched.common.menu.EtchingMenu;
+import gg.moonflower.etched.common.menu.AlbumCoverMenu;
 import gg.moonflower.etched.common.network.play.EtchLocalSoundPacket;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.sounds.SoundEvent;
@@ -22,6 +24,7 @@ import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -29,8 +32,12 @@ import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.GrindstoneEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import java.util.function.Supplier;
@@ -44,6 +51,8 @@ public final class Etched {
     public static final DeferredBlock<EtchingTableBlock> ETCHING_TABLE = BLOCKS.register("etching_table", () ->
             new EtchingTableBlock(BlockBehaviour.Properties.of().mapColor(MapColor.PODZOL).strength(2.5F).sound(SoundType.WOOD)));
     public static final DeferredItem<BlockItem> ETCHING_TABLE_ITEM = ITEMS.registerSimpleBlockItem(ETCHING_TABLE);
+    public static final Supplier<MenuType<AlbumCoverMenu>> ALBUM_COVER_MENU = MENUS.register("album_cover",
+            () -> new MenuType<>(AlbumCoverMenu::new, FeatureFlags.VANILLA_SET));
     public static final Supplier<MenuType<EtchingMenu>> ETCHING_MENU = MENUS.register("etching_table",
             () -> new MenuType<>(EtchingMenu::new, FeatureFlags.VANILLA_SET));
     public static final Supplier<SoundEvent> UI_ETCHER_TAKE_RESULT = SOUNDS.register("ui.etching_table.take_result",
@@ -61,6 +70,11 @@ public final class Etched {
             ITEMS.registerItem("blank_music_disc", BlankMusicDiscItem::new);
     public static final DeferredItem<EtchedMusicDiscItem> ETCHED_MUSIC_DISC =
             ITEMS.registerItem("etched_music_disc", EtchedMusicDiscItem::new, new Item.Properties().stacksTo(1));
+    public static final DeferredItem<AlbumCoverItem> ALBUM_COVER =
+            ITEMS.registerItem("album_cover", AlbumCoverItem::new, new Item.Properties().stacksTo(1));
+    public static final Supplier<DataComponentType<ItemContainerContents>> COVER_RECORD =
+            COMPONENTS.registerComponentType("cover_record", builder -> builder.persistent(ItemContainerContents.CODEC)
+                    .networkSynchronized(ItemContainerContents.STREAM_CODEC));
     public static final Supplier<DataComponentType<DiscRecording>> RECORDING =
             COMPONENTS.registerComponentType("recording", builder -> builder.persistent(DiscRecording.CODEC));
     public static final Supplier<DataComponentType<DiscAppearance>> DISC_APPEARANCE =
@@ -70,7 +84,19 @@ public final class Etched {
     public static final Supplier<DataComponentType<LabelColors>> LABEL_COLORS =
             COMPONENTS.registerComponentType("label_colors", builder -> builder.persistent(LabelColors.CODEC));
 
+    public static final ModConfigSpec.BooleanValue USE_ALBUM_COVER_MENU;
+    private static final ModConfigSpec SERVER_CONFIG;
+    static {
+        var builder = new ModConfigSpec.Builder();
+        builder.push("Album Cover");
+        USE_ALBUM_COVER_MENU = builder.comment("Open album covers with Use instead of inserting discs by right-clicking inventory slots.")
+                .define("Use album cover menu", false);
+        builder.pop();
+        SERVER_CONFIG = builder.build();
+    }
+
     public Etched(IEventBus bus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.SERVER, SERVER_CONFIG);
         COMPONENTS.register(bus);
         BLOCKS.register(bus);
         MENUS.register(bus);
@@ -81,6 +107,19 @@ public final class Etched {
         bus.addListener(EtchLocalSoundPacket::register);
         bus.addListener(Etched::commonSetup);
         bus.addListener(Etched::creativeTab);
+        NeoForge.EVENT_BUS.addListener(Etched::onGrindstoneChange);
+    }
+
+    private static void onGrindstoneChange(GrindstoneEvent.OnPlaceItem event) {
+        ItemStack top = event.getTopItem();
+        ItemStack bottom = event.getBottomItem();
+        if (top.isEmpty() == bottom.isEmpty()) return;
+
+        ItemStack input = top.isEmpty() ? bottom : top;
+        if (AlbumCoverItem.getCoverStack(input).isEmpty()) return;
+        ItemStack result = input.copyWithCount(1);
+        AlbumCoverItem.setCover(result, ItemStack.EMPTY);
+        event.setOutput(result);
     }
 
     private static void commonSetup(FMLCommonSetupEvent event) {
@@ -95,6 +134,7 @@ public final class Etched {
             event.accept(ETCHING_TABLE_ITEM.get());
         }
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            event.accept(ALBUM_COVER.get());
             event.accept(MUSIC_LABEL.get());
             event.accept(BLANK_MUSIC_DISC.get());
         }

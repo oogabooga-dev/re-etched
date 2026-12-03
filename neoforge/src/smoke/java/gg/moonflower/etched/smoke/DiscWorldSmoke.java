@@ -98,6 +98,8 @@ final class DiscWorldSmoke {
             buf.release();
         }
         DiscCloningSmoke.run(level, barrel, reopen);
+        AlbumCoverSmoke.run(level, barrel, reopen);
+        GrindstoneSmoke.run(level, barrel, reopen);
     }
 
     private static void check(boolean valid, String detail) {
