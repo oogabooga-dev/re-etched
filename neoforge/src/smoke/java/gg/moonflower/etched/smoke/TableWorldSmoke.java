@@ -130,6 +130,15 @@ final class TableWorldSmoke {
         var barrel = recording.storage(level);
         var reference = barrel.getItem(recording.slot + 1).get(DataComponents.CUSTOM_NAME);
         var disc = barrel.getItem(recording.slot);
+        if (recording == Recording.BANDCAMP_ALBUM || recording == Recording.SOUNDCLOUD_SET) {
+            var tooltip = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+            disc.getItem().appendHoverText(disc, net.minecraft.world.item.Item.TooltipContext.of(level), tooltip,
+                    net.minecraft.world.item.TooltipFlag.Default.NORMAL);
+            var brand = recording == Recording.SOUNDCLOUD_SET ? "sound_source.etched.sound_cloud" : "sound_source.etched.bandcamp";
+            var album = net.minecraft.network.chat.Component.translatable("item.etched.etched_music_disc.album");
+            check(tooltip.size() == 2 && tooltip.get(1).getString().equals("  " +
+                    net.minecraft.network.chat.Component.translatable(brand).getString() + " " + album.getString()), "provider and album tooltip");
+        }
         if (recording == Recording.SOUNDCLOUD_SET) {
             var entries = disc.get(Etched.RECORDING.get()).entries();
             check(reference.getString().equals(recording.path)

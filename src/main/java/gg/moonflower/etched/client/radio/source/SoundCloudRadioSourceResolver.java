@@ -61,6 +61,10 @@ public final class SoundCloudRadioSourceResolver implements RadioSourceProgramRe
 
     @Override
     public boolean supports(URI input) {
+        return supportsPage(input);
+    }
+
+    public static boolean supportsPage(URI input) {
         if (input == null || !input.isAbsolute() || input.getUserInfo() != null) {
             return false;
         }

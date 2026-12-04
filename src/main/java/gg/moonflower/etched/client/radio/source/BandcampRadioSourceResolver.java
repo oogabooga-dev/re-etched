@@ -40,6 +40,10 @@ public final class BandcampRadioSourceResolver implements RadioSourceProgramReso
 
     @Override
     public boolean supports(URI input) {
+        return supportsPage(input);
+    }
+
+    public static boolean supportsPage(URI input) {
         if (input == null || !input.isAbsolute() || input.getRawUserInfo() != null) {
             return false;
         }

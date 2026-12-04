@@ -1,5 +1,8 @@
 package gg.moonflower.etched.common.item;
 
+import gg.moonflower.etched.client.radio.source.BandcampRadioSourceResolver;
+import gg.moonflower.etched.client.radio.source.SoundCloudRadioSourceResolver;
+import java.net.URI;
 import com.mojang.serialization.Codec;
 import gg.moonflower.etched.api.record.TrackData;
 import gg.moonflower.etched.neoforge.DiscAppearance;
@@ -88,10 +91,28 @@ public class EtchedMusicDiscItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         getAlbum(stack).ifPresent(track -> {
             lines.add(track.getDisplayName().copy().withStyle(ChatFormatting.GRAY));
-            if (getTrackCount(stack) > 1) {
-                lines.add(Component.translatable("item.etched.etched_music_disc.album").withStyle(ChatFormatting.DARK_GRAY));
+            var brand = providerName(track.url());
+            var album = Component.translatable("item.etched.etched_music_disc.album").withStyle(ChatFormatting.DARK_GRAY);
+            if (brand != null) {
+                var source = Component.literal("  ").append(brand);
+                if (getTrackCount(stack) > 1) source.append(" ").append(album);
+                lines.add(source);
+            } else if (getTrackCount(stack) > 1) {
+                lines.add(album);
             }
         });
+    }
+
+    @Nullable
+    private static Component providerName(String url) {
+        var remote = TrackData.remoteUrl(url);
+        if (remote == null) return null;
+        var page = URI.create(remote);
+        if (BandcampRadioSourceResolver.supportsPage(page))
+            return Component.translatable("sound_source.etched.bandcamp").withStyle(style -> style.withColor(0x477987));
+        if (SoundCloudRadioSourceResolver.supportsPage(page))
+            return Component.translatable("sound_source.etched.sound_cloud").withStyle(style -> style.withColor(0xFF5500));
+        return null;
     }
 
     public enum LabelPattern implements StringRepresentable {
