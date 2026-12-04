@@ -67,6 +67,8 @@ sourceSets.test.resources.srcDir '../src/test/resources'
 sourceSets { smoke }
 sourceSets.smoke.compileClasspath += sourceSets.main.output
 tasks.named('processSmokeResources') {
+    inputs.property 'mod_version', project.version
+    filesMatching('META-INF/neoforge.mods.toml') { expand mod_version: project.version }
     from('../src/test/resources/gg/moonflower/etched/client/radio/audio/stereo-long.mp3') { into 'audio' }
     from('../src/test/resources/gg/moonflower/etched/client/radio/audio/aac') {
         include '*.m3u8', '*.mp4', '*.m4s'
@@ -196,7 +198,10 @@ def verifyCodecs = tasks.register('verifyCodecs') {
         if (hashes != expectedCodecs) throw new GradleException('Audio library SHA-256 mismatch')
     }
 }
-jar { archiveClassifier = 'dev' }
+jar {
+    archiveClassifier = 'dev'
+    destinationDirectory = layout.buildDirectory.dir('intermediates')
+}
 shadowJar {
     dependsOn verifyCodecs
     configurations = [project.configurations.codecs]

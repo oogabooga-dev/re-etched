@@ -13,8 +13,9 @@ version is `4.3.1`.
 
 ## Minecraft 1.21.1 on NeoForge
 
-This branch ports the gameplay of Re-Etched 4.3.1 to NeoForge 21.1.268. Use Java 21
-and create a world on 1.21.1. Install the same `re-etched-neoforge-1.21.1-4.3.1-dev.jar`
+Re-Etched 4.3.1 has parallel builds for Forge on Minecraft 1.20.1 and NeoForge
+on Minecraft 1.21.1. For the NeoForge build, use NeoForge 21.1.268 and Java 21
+and create a world on 1.21.1. Install the same `re-etched-neoforge-1.21.1-4.3.1.jar`
 in the client and dedicated server `mods` directories. Both audio decoders are
 included in that JAR.
 

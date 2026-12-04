@@ -8,7 +8,7 @@ displayName="Re-Etched smoke fixture"
 [[dependencies.etched_smoke]]
 modId="etched"
 type="required"
-versionRange="[4.3.1-dev]"
+versionRange="[${mod_version}]"
 ordering="AFTER"
 side="BOTH"
 [[mixins]]
