@@ -53,6 +53,7 @@ public final class InstalledJarSmoke {
             DiscWorldSmoke.run(event.getServer().overworld(), reopen);
             TableWorldSmoke.craftAndPlace(event.getServer().overworld(), reopen);
             BardWorldSmoke.run(event.getServer().overworld());
+            BardHouseSmoke.run(event.getServer().overworld());
             if (!reopen) MinecartWorldSmoke.run(event.getServer().overworld());
             if (reopen) RadioWorldSmoke.reopen(event.getServer().overworld());
             else RadioWorldSmoke.craftAndPlace(event.getServer().overworld());

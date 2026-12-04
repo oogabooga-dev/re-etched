@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "gg.moonflower.etched.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["JukeboxBlockEntityMixin", "VillagerWorkMixin"],
+  "mixins": ["JukeboxBlockEntityMixin", "VillagerWorkMixin", "StructurePoolAccessor"],
   "client": ["client.BoomboxArmPoseMixin", "client.LevelRendererAccessor", "client.LevelRendererMixin", "client.GuiAccessor", "client.SoundEngineMixin"],
   "injectors": { "defaultRequire": 1 }
 }

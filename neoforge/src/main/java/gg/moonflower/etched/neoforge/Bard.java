@@ -29,6 +29,7 @@ public final class Bard {
         SITES.register(bus);
         PROFESSIONS.register(bus);
         NeoForge.EVENT_BUS.addListener(Bard::trades);
+        NeoForge.EVENT_BUS.addListener(BardHouses::addToVillages);
     }
 
     private static void trades(VillagerTradesEvent event) {
