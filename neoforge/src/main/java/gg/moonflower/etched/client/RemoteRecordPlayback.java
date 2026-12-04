@@ -13,6 +13,7 @@ import gg.moonflower.etched.neoforge.Etched;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -28,30 +29,35 @@ public final class RemoteRecordPlayback {
     private static final Map<BlockPos, RemoteRecordPlayback> records = new HashMap<>();
     private final JukeboxBlockEntity owner;
     private final RecordStreamLoader.Load load;
+    @Nullable private final Runnable onNaturalEnd;
     private final RadioCancellation cancellation = new RadioCancellation();
 
-    private RemoteRecordPlayback(JukeboxBlockEntity owner, String url) {
+    private RemoteRecordPlayback(JukeboxBlockEntity owner, String url, @Nullable Runnable onNaturalEnd) {
+        this.onNaturalEnd = onNaturalEnd;
         this.owner = owner;
         load = RecordStreamLoader.getInstance().open(url, Etched.FORCE_STEREO.get());
     }
 
     public static void start(PlayRemoteRecordPacket packet) {
+        start(packet.pos(), packet.url(), packet.title(), null);
+    }
+
+    static void start(BlockPos pos, String url, Component title, @Nullable Runnable onNaturalEnd) {
         var game = Minecraft.getInstance();
-        var pos = packet.pos();
-        if (game.level == null || !game.level.hasChunkAt(pos) || TrackData.remoteUrl(packet.url()) == null
+        if (game.level == null || !game.level.hasChunkAt(pos) || TrackData.remoteUrl(url) == null
                 || !(game.level.getBlockEntity(pos) instanceof JukeboxBlockEntity owner)) return;
         game.levelRenderer.stopJukeboxSongAndNotifyNearby(pos);
-        var record = new RemoteRecordPlayback(owner, packet.url());
+        var record = new RemoteRecordPlayback(owner, url, onNaturalEnd);
         records.put(pos, record);
         record.load.stream().whenCompleteAsync((audio, failure) -> {
             if (records.get(pos) != record) return;
             if (!record.hasOwner(game)) {
                 stop(pos);
             } else if (failure != null) {
-                game.gui.setOverlayMessage(Component.translatable("record.etched.downloadFail", packet.title()), true);
+                game.gui.setOverlayMessage(Component.translatable("record.etched.downloadFail", title), true);
                 stop(pos);
             } else {
-                record.play(game, packet, audio);
+                record.play(game, title, audio);
             }
         }, game);
     }
@@ -61,8 +67,8 @@ public final class RemoteRecordPlayback {
                 && game.level.hasChunkAt(owner.getBlockPos()) && game.level.getBlockEntity(owner.getBlockPos()) == owner;
     }
 
-    private void play(Minecraft game, PlayRemoteRecordPacket packet, RadioAudioStream audio) {
-        var pos = packet.pos();
+    private void play(Minecraft game, Component title, RadioAudioStream audio) {
+        var pos = owner.getBlockPos();
         if (!load.transfer(audio)) {
             stop(pos);
             return;
@@ -74,11 +80,16 @@ public final class RemoteRecordPlayback {
                 muffled ? 2 : 4, muffled ? 8 : 16, () -> game.execute(() -> {
                     if (records.get(pos) != this || !hasOwner(game)) return;
                     if (above.isAir() && game.player != null && game.player.distanceToSqr(pos.getCenter()) <= 4096) {
-                        game.gui.setNowPlaying(packet.title());
+                        game.gui.setNowPlaying(title);
                     }
                     renderer.etched$notifyNearbyEntities(game.level, pos, true);
                 }), () -> game.tell(() -> {
-                    if (records.get(pos) == this) game.levelRenderer.stopJukeboxSongAndNotifyNearby(pos);
+                    if (records.get(pos) != this) return;
+                    var end = audio.termination().toCompletableFuture().getNow(null);
+                    boolean advance = onNaturalEnd != null && hasOwner(game) && end != null
+                            && end.state() == RadioAudioStream.TerminalState.EOF;
+                    game.levelRenderer.stopJukeboxSongAndNotifyNearby(pos);
+                    if (advance) onNaturalEnd.run();
                 }));
         renderer.etched$playingJukeboxSongs().put(pos, sound);
         game.getSoundManager().play(sound);

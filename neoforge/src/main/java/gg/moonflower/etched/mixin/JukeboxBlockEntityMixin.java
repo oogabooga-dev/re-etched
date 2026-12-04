@@ -6,7 +6,9 @@ import gg.moonflower.etched.api.record.TrackData;
 import gg.moonflower.etched.common.item.AlbumCoverItem;
 import gg.moonflower.etched.common.item.EtchedMusicDiscItem;
 import gg.moonflower.etched.common.item.LocalRecordPlayback;
+import gg.moonflower.etched.common.item.LocalRecordPlayback.AlbumTrack;
 import gg.moonflower.etched.common.network.play.PlayLocalAlbumPacket;
+import gg.moonflower.etched.common.network.play.PlayMixedAlbumPacket;
 import gg.moonflower.etched.common.network.play.PlayLocalRecordPacket;
 import gg.moonflower.etched.common.network.play.PlayRemoteRecordPacket;
 import java.util.Optional;
@@ -75,7 +77,10 @@ abstract class JukeboxBlockEntityMixin {
         if (remote.isPresent()) {
             payload = new PlayRemoteRecordPacket(pos, remote.get().url(), song.value().description());
         } else if (LocalRecordPlayback.usesQueue(stack)) {
-            payload = new PlayLocalAlbumPacket(pos, LocalRecordPlayback.albumSongs(stack, server.registryAccess()).toList());
+            var tracks = LocalRecordPlayback.albumTracks(stack, server.registryAccess()).toList();
+            payload = tracks.stream().anyMatch(track -> track.remoteUrl().isPresent())
+                    ? new PlayMixedAlbumPacket(pos, tracks)
+                    : new PlayLocalAlbumPacket(pos, tracks.stream().map(AlbumTrack::song).toList());
         } else {
             payload = new PlayLocalRecordPacket(pos, song.value());
         }

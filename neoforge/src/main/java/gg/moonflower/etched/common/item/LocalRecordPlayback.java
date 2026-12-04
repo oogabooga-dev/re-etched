@@ -42,13 +42,43 @@ public final class LocalRecordPlayback {
     }
 
     public static Stream<JukeboxSong> albumSongs(ItemStack stack, HolderLookup.Provider lookup) {
-        var records = stack.getItem() instanceof AlbumCoverItem ? AlbumCoverItem.getRecords(stack).stream() : Stream.of(stack);
-        return records.flatMap(record -> {
-            if (record.has(DataComponents.JUKEBOX_PLAYABLE)) {
-                return JukeboxSong.fromStack(lookup, record).stream().map(Holder::value);
+        return records(stack).flatMap(record -> localSongs(record, lookup));
+    }
+
+    private static Stream<ItemStack> records(ItemStack stack) {
+        return stack.getItem() instanceof AlbumCoverItem ? AlbumCoverItem.getRecords(stack).stream() : Stream.of(stack);
+    }
+
+    private static Stream<JukeboxSong> localSongs(ItemStack record, HolderLookup.Provider lookup) {
+        if (record.has(DataComponents.JUKEBOX_PLAYABLE)) {
+            return JukeboxSong.fromStack(lookup, record).stream().map(Holder::value);
+        }
+        if (!(record.getItem() instanceof EtchedMusicDiscItem disc)) return Stream.empty();
+        return disc.localTracks(record).map(track -> engravedSong(track, UNTIL_EJECTED));
+    }
+
+    public record AlbumTrack(JukeboxSong song, Optional<String> remoteUrl) {
+        public static AlbumTrack local(JukeboxSong song) {
+            return new AlbumTrack(song, Optional.empty());
+        }
+    }
+
+    public static Stream<AlbumTrack> albumTracks(ItemStack stack, HolderLookup.Provider lookup) {
+        if (!(stack.getItem() instanceof AlbumCoverItem)) return localSongs(stack, lookup).map(AlbumTrack::local);
+        return records(stack).flatMap(record -> {
+            if (record.has(DataComponents.JUKEBOX_PLAYABLE) || !(record.getItem() instanceof EtchedMusicDiscItem)) {
+                return localSongs(record, lookup).map(AlbumTrack::local);
             }
-            if (!(record.getItem() instanceof EtchedMusicDiscItem disc)) return Stream.empty();
-            return disc.localTracks(record).map(track -> engravedSong(track, UNTIL_EJECTED));
+            var recording = record.get(Etched.RECORDING.get());
+            if (recording == null) return Stream.empty();
+            return recording.tracks().stream().<AlbumTrack>mapMulti((track, songs) -> {
+                if (TrackData.localSoundId(track.url()) != null) {
+                    songs.accept(AlbumTrack.local(engravedSong(track, UNTIL_EJECTED)));
+                } else {
+                    var url = TrackData.remoteUrl(track.url());
+                    if (url != null) songs.accept(new AlbumTrack(remoteSong(track), Optional.of(url)));
+                }
+            });
         });
     }
 
@@ -56,14 +86,13 @@ public final class LocalRecordPlayback {
         if (usesQueue(stack)) {
             // Each client advances on actual audio completion. The first song's duration
             // must not stop subsequent tracks, whose lengths may be resource-pack specific.
-            return albumSongs(stack, lookup).findFirst().map(first ->
+            return albumTracks(stack, lookup).map(AlbumTrack::song).findFirst().map(first ->
                     new JukeboxSong(first.soundEvent(), first.description(), UNTIL_EJECTED, 15));
         }
         if (!(stack.getItem() instanceof EtchedMusicDiscItem disc)) return Optional.empty();
         var remote = disc.singleRemoteTrack(stack);
         if (remote.isPresent()) {
-            return Optional.of(new JukeboxSong(Holder.direct(REMOTE_SOUND),
-                    remote.get().getDisplayName(), UNTIL_EJECTED, 15));
+            return Optional.of(remoteSong(remote.get()));
         }
         return disc.singleLocalTrack(stack).map(track -> {
             var id = ResourceLocation.parse(track.url());
@@ -72,6 +101,10 @@ public final class LocalRecordPlayback {
                     .map(JukeboxSong::lengthInSeconds).findFirst().orElse(UNTIL_EJECTED);
             return engravedSong(track, seconds);
         });
+    }
+
+    private static JukeboxSong remoteSong(TrackData track) {
+        return new JukeboxSong(Holder.direct(REMOTE_SOUND), track.getDisplayName(), UNTIL_EJECTED, 15);
     }
 
     private static JukeboxSong engravedSong(TrackData track, float seconds) {

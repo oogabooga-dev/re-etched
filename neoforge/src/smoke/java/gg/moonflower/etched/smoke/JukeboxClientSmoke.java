@@ -36,12 +36,14 @@ public final class JukeboxClientSmoke {
     private static final BlockPos POS = TableWorldSmoke.TABLE.east();
     private static final String CAT = "minecraft:music_disc.cat";
     private static final String THIRTEEN = "minecraft:music_disc.13";
+    private static final String MP3 = "etched:record_stream";
     private enum Sample {
-        TABLE(THIRTEEN), REMOTE_PENDING(), REMOTE_PLAY("etched:record_stream"), PACK("etched_smoke:pack_track"), VANILLA(CAT),
+        TABLE(THIRTEEN), REMOTE_PENDING(), REMOTE_PLAY(MP3),
+        MIXED_END(INTRO, MP3, OUTRO), MIXED_PENDING(), MIXED_EJECT(MP3), PACK("etched_smoke:pack_track"), VANILLA(CAT),
         DISC_END(INTRO, OUTRO), DISC_EJECT(INTRO, CAT),
         ADVANCE(INTRO, CAT), HOPPER(INTRO, CAT), EARLY_EJECTION(THIRTEEN), NATURAL_END(INTRO, OUTRO, INTRO);
 
-        boolean waitsForEnd() { return this == NATURAL_END || this == DISC_END; }
+        boolean waitsForEnd() { return this == NATURAL_END || this == DISC_END || this == MIXED_END; }
 
         final List<String> expectedStarts;
         Sample(String... expectedStarts) { this.expectedStarts = List.of(expectedStarts); }
@@ -105,9 +107,10 @@ public final class JukeboxClientSmoke {
                 step = Step.PLAYING;
             }
             case PLAYING -> {
-                if (sample == Sample.REMOTE_PENDING) {
-                    Mp3DiscFixture.jukeboxFinished();
-                    if (!Mp3DiscFixture.pendingOpen || !game.level.getBlockState(POS).getValue(JukeboxBlock.HAS_RECORD)) return false;
+                if (sample == Sample.REMOTE_PENDING || sample == Sample.MIXED_PENDING) {
+                    Mp3DiscFixture.checkRequests();
+                    boolean pending = sample == Sample.MIXED_PENDING ? Mp3DiscFixture.coverPending : Mp3DiscFixture.pendingOpen;
+                    if (!pending || !game.level.getBlockState(POS).getValue(JukeboxBlock.HAS_RECORD)) return false;
                     step = Step.EJECT;
                     return false;
                 }
@@ -134,11 +137,14 @@ public final class JukeboxClientSmoke {
                 step = Step.EJECT;
             }
             case EJECT -> {
-                if (sample != Sample.REMOTE_PENDING && !sample.waitsForEnd() && !game.getSoundManager().isActive(starts.getLast())) throw new AssertionError("Song stopped before ejection");
+                if (!starts.isEmpty() && !sample.waitsForEnd() && !game.getSoundManager().isActive(starts.getLast())) throw new AssertionError("Song stopped before ejection");
                 click(game);
                 step = Step.STOPPED;
             }
             case STOPPED -> {
+                Mp3DiscFixture.checkRequests();
+                if (sample == Sample.MIXED_PENDING && !Mp3DiscFixture.coverPendingClosed
+                        || sample == Sample.MIXED_EJECT && !Mp3DiscFixture.coverPlayingClosed) return false;
                 if (sample == Sample.REMOTE_PENDING || sample == Sample.REMOTE_PLAY) {
                     boolean finished = Mp3DiscFixture.jukeboxFinished();
                     if (!Mp3DiscFixture.pendingClosed || sample == Sample.REMOTE_PLAY && !finished) return false;
@@ -177,6 +183,18 @@ public final class JukeboxClientSmoke {
             expected = barrel.removeItem(8, 1);
         } else if (sample == Sample.REMOTE_PENDING || sample == Sample.REMOTE_PLAY) {
             expected = barrel.removeItem(TableWorldSmoke.REMOTE_SLOT, 1);
+        } else if (sample == Sample.MIXED_END || sample == Sample.MIXED_PENDING || sample == Sample.MIXED_EJECT) {
+            var remote = barrel.getItem(TableWorldSmoke.REMOTE_SLOT);
+            var local = barrel.getItem(8);
+            var track = Etched.ETCHED_MUSIC_DISC.get().getAlbum(local).orElseThrow();
+            var intro = local.copy();
+            var outro = local.copy();
+            EtchedMusicDiscItem.setMusic(intro, track.withUrl(INTRO));
+            EtchedMusicDiscItem.setMusic(outro, track.withUrl(OUTRO));
+            expected = Etched.ALBUM_COVER.toStack();
+            AlbumCoverItem.setCover(expected, local);
+            AlbumCoverItem.setRecords(expected, sample == Sample.MIXED_END
+                    ? List.of(intro, remote, outro) : List.of(remote, outro));
         } else if (sample == Sample.PACK) {
             if (BuiltInRegistries.SOUND_EVENT.containsKey(ResourceLocation.parse(sample.expectedStarts.getFirst()))) {
                 throw new AssertionError("Pack-only fixture unexpectedly registered a server sound");

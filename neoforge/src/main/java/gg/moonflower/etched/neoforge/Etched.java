@@ -19,6 +19,7 @@ import gg.moonflower.etched.common.menu.RadioMenu;
 import gg.moonflower.etched.common.network.play.SetRadioStationPacket;
 import gg.moonflower.etched.common.menu.AlbumJukeboxMenu;
 import gg.moonflower.etched.common.network.play.PlayLocalAlbumPacket;
+import gg.moonflower.etched.common.network.play.PlayMixedAlbumPacket;
 import gg.moonflower.etched.common.network.play.SelectAlbumTrackPacket;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import gg.moonflower.etched.common.network.play.PlayLocalRecordPacket;
@@ -174,6 +175,7 @@ public final class Etched {
         bus.addListener(PlayLocalRecordPacket::register);
         bus.addListener(PlayRemoteRecordPacket::register);
         bus.addListener(PlayLocalAlbumPacket::register);
+        bus.addListener(PlayMixedAlbumPacket::register);
         bus.addListener(SelectAlbumTrackPacket::register);
         bus.addListener(Etched::commonSetup);
         bus.addListener(Etched::creativeTab);

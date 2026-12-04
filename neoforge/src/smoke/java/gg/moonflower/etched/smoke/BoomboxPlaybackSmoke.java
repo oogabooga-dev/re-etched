@@ -56,7 +56,14 @@ public final class BoomboxPlaybackSmoke {
 
     static boolean tick(Minecraft game) {
         Mp3DiscFixture.checkRequests();
-        if (++ticks > 400) throw new AssertionError("Boombox playback timed out at " + step + " with " + starts);
+        if (++ticks > 400) {
+            var owner = game.player;
+            var last = starts.isEmpty() ? null : starts.getLast();
+            throw new AssertionError("Boombox playback timed out at " + step + " with " + starts
+                    + ", main=" + owner.getMainHandItem() + ", off=" + owner.getOffhandItem()
+                    + ", bag=" + owner.getInventory().getItem(30) + ", active=" + (last != null && game.getSoundManager().isActive(last))
+                    + ", owner=" + owner.position() + ", sound=" + (last == null ? null : new Vec3(last.getX(), last.getY(), last.getZ())));
+        }
         if (pending != null) {
             if (!pending.isDone()) return false;
             pending.join();
