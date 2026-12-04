@@ -2,17 +2,19 @@ name: Publish NeoForge 1.21.1 beta
 
 on:
   push:
+    branches: [4.x-neoforge-1.21.1]
     tags: [neo-1.21.1-*]
 
 permissions:
   contents: read
 
 concurrency:
-  group: neoforge-publish-${{ github.ref }}
+  group: neoforge-beta-publication
   cancel-in-progress: false
 
 jobs:
   publish-curseforge:
+    if: startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, 'Retry-NeoForge-Beta:')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -32,20 +34,28 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          version=$(sed -n 's/^mod_version=//p' neoforge/gradle.properties)
-          test "$GITHUB_REF_NAME" = "neo-1.21.1-$version"
-          test "$(git cat-file -t "$GITHUB_REF")" = tag
-          git merge-base --is-ancestor HEAD origin/4.x-neoforge-1.21.1
-          checksum=$(git for-each-ref --format='%(trailers:key=SHA256,valueonly)' "$GITHUB_REF" | xargs)
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag=$(git log -1 --format='%(trailers:key=Retry-NeoForge-Beta,valueonly)' | xargs)
+          fi
+          [[ "$tag" =~ ^neo-1\.21\.1-[0-9][0-9A-Za-z.-]*$ ]]
+          ref="refs/tags/$tag"
+          test "$(git cat-file -t "$ref")" = tag
+          git merge-base --is-ancestor "$ref^{commit}" origin/4.x-neoforge-1.21.1
+          version=$(git show "$ref:neoforge/gradle.properties" | sed -n 's/^mod_version=//p')
+          test "$tag" = "neo-1.21.1-$version"
+          checksum=$(git for-each-ref --format='%(trailers:key=SHA256,valueonly)' "$ref" | xargs)
           [[ "$checksum" =~ ^[0-9a-f]{64}$ ]]
           jar="re-etched-neoforge-1.21.1-$version.jar"
 
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --slurp |
-            jq -e --arg tag "$GITHUB_REF_NAME" 'add | map(select(.tag_name == $tag and .draft and .prerelease)) | select(length == 1) | first' > draft.json
+            jq -e --arg tag "$tag" 'add | map(select(.tag_name == $tag and .draft and .prerelease)) | select(length == 1) | first' > draft.json
           asset=$(jq -er --arg jar "$jar" '[.assets[] | select(.name == $jar and .state == "uploaded")] | select(length == 1) | first.id' draft.json)
           gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$jar"
           printf '%s  %s\n' "$checksum" "$jar" | sha256sum --check
-          awk -v header="## $version" '/^## / { if (section) exit; section = ($0 == header) } section {print}' neoforge/CHANGELOG.md > changelog.md
+          git show "$ref:neoforge/CHANGELOG.md" > tagged-changelog.md
+          awk -v header="## $version" '/^## / { if (section) exit; section = ($0 == header) } section {print}' tagged-changelog.md > changelog.md
           test -s changelog.md
           echo "release_id=$(jq -er .id draft.json)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -63,8 +73,11 @@ jobs:
           api=https://minecraft.curseforge.com/api
           auth=(-H "X-Api-Token: $CURSEFORGE_TOKEN")
           curl --silent --show-error --fail "${auth[@]}" "$api/game/versions" > versions.json
+          # Legacy Bukkit entries can have the same display name as a Java Edition release.
+          jq -c '[.[] | select(.name == "1.21.1" or .name == "NeoForge" or .name == "Java 21" or .name == "Client" or .name == "Server")]' versions.json
           jq -en --slurpfile versions versions.json --rawfile notes changelog.md --arg version "$VERSION" '
-            def id_for($name): [$versions[0][] | select(.name == $name) | .id]
+            def id_for($name): [$versions[0][] | select(.name == $name)
+              | select($name != "1.21.1" or .id == 11779) | .id]
               | if length == 1 then first else error("Expected one CurseForge version named " + $name) end;
             {displayName: ("Re-Etched " + $version + " — NeoForge 1.21.1"), releaseType: "beta",
              gameVersions: (["1.21.1", "NeoForge", "Java 21", "Client", "Server"] | map(id_for(.))),

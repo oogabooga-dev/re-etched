@@ -42,6 +42,11 @@ a `SHA256: <digest>` trailer containing the preview's checksum. The NeoForge
 workflow verifies that checksum, uploads the JAR as a Beta file to the Re-Etched
 CurseForge project, then publishes the GitHub prerelease.
 
+If tag automation fails before the upload, a corrective commit on the port
+branch can request a retry with a `Retry-NeoForge-Beta: <existing tag>` trailer.
+The retry uses the existing draft JAR and the tagged changelog. If CurseForge
+already returned a file ID, rerun only the failed GitHub publication job.
+
 ## Development Lines
 
 The `4.x` branch is the maintenance and Etched 3.0.4 compatibility line. It
