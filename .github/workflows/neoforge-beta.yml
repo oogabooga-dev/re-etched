@@ -44,10 +44,18 @@ jobs:
           test "$(git cat-file -t "$ref")" = tag
           git merge-base --is-ancestor "$ref^{commit}" origin/4.x-neoforge-1.21.1
           version=$(git show "$ref:neoforge/gradle.properties" | sed -n 's/^mod_version=//p')
-          test "$tag" = "neo-1.21.1-$version"
+          revision=$(git show "$ref:neoforge/gradle.properties" | sed -n 's/^beta_revision=//p')
+          display_name="Re-Etched $version — NeoForge 1.21.1"
+          release="$version"
+          if [[ -n "$revision" ]]; then
+            [[ "$revision" =~ ^[1-9][0-9]*$ ]]
+            release="$version-beta.$revision"
+            display_name="$display_name (Beta $revision)"
+          fi
+          test "$tag" = "neo-1.21.1-$release"
           checksum=$(git for-each-ref --format='%(trailers:key=SHA256,valueonly)' "$ref" | xargs)
           [[ "$checksum" =~ ^[0-9a-f]{64}$ ]]
-          jar="re-etched-neoforge-1.21.1-$version.jar"
+          jar="re-etched-neoforge-1.21.1-$release.jar"
 
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --slurp |
             jq -e --arg tag "$tag" 'add | map(select(.tag_name == $tag and .draft and .prerelease)) | select(length == 1) | first' > draft.json
@@ -55,17 +63,17 @@ jobs:
           gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$jar"
           printf '%s  %s\n' "$checksum" "$jar" | sha256sum --check
           git show "$ref:neoforge/CHANGELOG.md" > tagged-changelog.md
-          awk -v header="## $version" '/^## / { if (section) exit; section = ($0 == header) } section {print}' tagged-changelog.md > changelog.md
+          awk -v header="## $release" '/^## / { if (section) exit; section = ($0 == header) } section {print}' tagged-changelog.md > changelog.md
           test -s changelog.md
           echo "release_id=$(jq -er .id draft.json)" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "display_name=$display_name" >> "$GITHUB_OUTPUT"
           echo "jar=$jar" >> "$GITHUB_OUTPUT"
 
       - name: Publish the main NeoForge beta file to the Re-Etched project
         id: upload
         env:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
-          VERSION: ${{ steps.inputs.outputs.version }}
+          DISPLAY_NAME: ${{ steps.inputs.outputs.display_name }}
           JAR: ${{ steps.inputs.outputs.jar }}
         run: |
           set -euo pipefail
@@ -75,11 +83,11 @@ jobs:
           curl --silent --show-error --fail "${auth[@]}" "$api/game/versions" > versions.json
           # Legacy Bukkit entries can have the same display name as a Java Edition release.
           jq -c '[.[] | select(.name == "1.21.1" or .name == "NeoForge" or .name == "Java 21" or .name == "Client" or .name == "Server")]' versions.json
-          jq -en --slurpfile versions versions.json --rawfile notes changelog.md --arg version "$VERSION" '
+          jq -en --slurpfile versions versions.json --rawfile notes changelog.md --arg display_name "$DISPLAY_NAME" '
             def id_for($name): [$versions[0][] | select(.name == $name)
               | select($name != "1.21.1" or .id == 11779) | .id]
               | if length == 1 then first else error("Expected one CurseForge version named " + $name) end;
-            {displayName: ("Re-Etched " + $version + " — NeoForge 1.21.1"), releaseType: "beta",
+            {displayName: $display_name, releaseType: "beta",
              gameVersions: (["1.21.1", "NeoForge", "Java 21", "Client", "Server"] | map(id_for(.))),
              changelogType: "markdown", changelog: $notes}' > metadata.json
           # Never automatically retry a POST with an ambiguous upload result.

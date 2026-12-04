@@ -1,5 +1,10 @@
 # Re-Etched for NeoForge
 
+## 4.3.1-beta.2
+
+- Re-Etched 4.3.1 now supports NeoForge 21.1.265 and newer 21.1 builds on Minecraft 1.21.1.
+- Radio playback now resumes when a delayed game tick lets OpenAL run out of queued audio. This also preserves the final audio of a track before advancing to the next track on an album.
+
 ## 4.3.1
 
 - Play Re-Etched 4.3.1 on Minecraft 1.21.1 with NeoForge 21.1.268 and Java 21. Install the same JAR on the client and the dedicated server. Start with a new NeoForge world.

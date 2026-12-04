@@ -21,7 +21,7 @@ side="BOTH"
 [[dependencies.etched]]
 modId="neoforge"
 type="required"
-versionRange="[21.1.268,21.2)"
+versionRange="[${neo_version},21.2)"
 side="BOTH"
 
 [[mixins]]

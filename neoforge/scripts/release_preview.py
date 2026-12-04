@@ -30,7 +30,8 @@ def preview():
     props = dict(line.split("=", 1) for line in (PORT / "gradle.properties").read_text().splitlines()
                  if "=" in line and not line.startswith("#"))
     version = props["mod_version"]
-    tag = f"neo-{MINECRAFT}-{version}"
+    release = f"{version}-beta.{props['beta_revision']}"
+    tag = f"neo-{MINECRAFT}-{release}"
     head = git("rev-parse", "HEAD")
     branch = f"refs/heads/{BRANCH}"
     if not git("for-each-ref", "--format=%(refname)", branch):
@@ -40,9 +41,9 @@ def preview():
         require(git("rev-list", "-n", "1", tag) == head, f"Existing tag {tag} points to a different commit")
 
     changelog = (PORT / "CHANGELOG.md").read_text()
-    section = re.search(rf"^## {re.escape(version)}$\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)
-    require(section and section[1].strip(), f"Missing NeoForge changelog for {version}")
-    name = f"re-etched-neoforge-{MINECRAFT}-{version}.jar"
+    section = re.search(rf"^## {re.escape(release)}$\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)
+    require(section and section[1].strip(), f"Missing NeoForge changelog for {release}")
+    name = f"re-etched-neoforge-{MINECRAFT}-{release}.jar"
     build = PORT / "build"
     server = build / "smoke/serverSmoke"
     installed = server / "mods" / name
