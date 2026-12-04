@@ -36,10 +36,10 @@ public final class JukeboxClientSmoke {
     private static final BlockPos POS = TableWorldSmoke.TABLE.east();
     private static final String CAT = "minecraft:music_disc.cat";
     private static final String THIRTEEN = "minecraft:music_disc.13";
-    private static final String MP3 = "etched:record_stream";
+    private static final String RECORD_STREAM = "etched:record_stream";
     private enum Sample {
-        TABLE(THIRTEEN), REMOTE_PENDING(), REMOTE_PLAY(MP3),
-        MIXED_END(INTRO, MP3, OUTRO), MIXED_PENDING(), MIXED_EJECT(MP3), PACK("etched_smoke:pack_track"), VANILLA(CAT),
+        TABLE(THIRTEEN), REMOTE_PENDING(), REMOTE_PLAY(RECORD_STREAM), VORBIS_PLAY(RECORD_STREAM),
+        MIXED_END(INTRO, RECORD_STREAM, OUTRO), MIXED_PENDING(), MIXED_EJECT(RECORD_STREAM), PACK("etched_smoke:pack_track"), VANILLA(CAT),
         DISC_END(INTRO, OUTRO), DISC_EJECT(INTRO, CAT),
         ADVANCE(INTRO, CAT), HOPPER(INTRO, CAT), EARLY_EJECTION(THIRTEEN), NATURAL_END(INTRO, OUTRO, INTRO);
 
@@ -108,8 +108,8 @@ public final class JukeboxClientSmoke {
             }
             case PLAYING -> {
                 if (sample == Sample.REMOTE_PENDING || sample == Sample.MIXED_PENDING) {
-                    Mp3DiscFixture.checkRequests();
-                    boolean pending = sample == Sample.MIXED_PENDING ? Mp3DiscFixture.coverPending : Mp3DiscFixture.pendingOpen;
+                    DiscHttpFixture.checkRequests();
+                    boolean pending = sample == Sample.MIXED_PENDING ? DiscHttpFixture.coverPending : DiscHttpFixture.pendingOpen;
                     if (!pending || !game.level.getBlockState(POS).getValue(JukeboxBlock.HAS_RECORD)) return false;
                     step = Step.EJECT;
                     return false;
@@ -142,12 +142,13 @@ public final class JukeboxClientSmoke {
                 step = Step.STOPPED;
             }
             case STOPPED -> {
-                Mp3DiscFixture.checkRequests();
-                if (sample == Sample.MIXED_PENDING && !Mp3DiscFixture.coverPendingClosed
-                        || sample == Sample.MIXED_EJECT && !Mp3DiscFixture.coverPlayingClosed) return false;
+                DiscHttpFixture.checkRequests();
+                if (sample == Sample.VORBIS_PLAY && !DiscHttpFixture.vorbisClosed) return false;
+                if (sample == Sample.MIXED_PENDING && !DiscHttpFixture.coverPendingClosed
+                        || sample == Sample.MIXED_EJECT && !DiscHttpFixture.coverPlayingClosed) return false;
                 if (sample == Sample.REMOTE_PENDING || sample == Sample.REMOTE_PLAY) {
-                    boolean finished = Mp3DiscFixture.jukeboxFinished();
-                    if (!Mp3DiscFixture.pendingClosed || sample == Sample.REMOTE_PLAY && !finished) return false;
+                    boolean finished = DiscHttpFixture.jukeboxFinished();
+                    if (!DiscHttpFixture.pendingClosed || sample == Sample.REMOTE_PLAY && !finished) return false;
                 }
                 if (game.level.getBlockState(POS).getValue(JukeboxBlock.HAS_RECORD) || starts.stream().anyMatch(game.getSoundManager()::isActive)) return false;
                 serverCheck = server.submit(() -> storeEjected(server.getPlayerList().getPlayer(id)));
@@ -182,9 +183,11 @@ public final class JukeboxClientSmoke {
             level.setBlockAndUpdate(POS, Blocks.JUKEBOX.defaultBlockState());
             expected = barrel.removeItem(8, 1);
         } else if (sample == Sample.REMOTE_PENDING || sample == Sample.REMOTE_PLAY) {
-            expected = barrel.removeItem(TableWorldSmoke.REMOTE_SLOT, 1);
+            expected = barrel.removeItem(TableWorldSmoke.Recording.MP3.slot, 1);
+        } else if (sample == Sample.VORBIS_PLAY) {
+            expected = barrel.removeItem(TableWorldSmoke.Recording.VORBIS.slot, 1);
         } else if (sample == Sample.MIXED_END || sample == Sample.MIXED_PENDING || sample == Sample.MIXED_EJECT) {
-            var remote = barrel.getItem(TableWorldSmoke.REMOTE_SLOT);
+            var remote = barrel.getItem(TableWorldSmoke.Recording.MP3.slot);
             var local = barrel.getItem(8);
             var track = Etched.ETCHED_MUSIC_DISC.get().getAlbum(local).orElseThrow();
             var intro = local.copy();
@@ -260,9 +263,10 @@ public final class JukeboxClientSmoke {
         if (sample == Sample.TABLE) {
             TableWorldSmoke.barrel(level).setItem(8, returned);
             TableWorldSmoke.checkSavedRecording(level);
-        } else if (sample == Sample.REMOTE_PENDING || sample == Sample.REMOTE_PLAY) {
-            TableWorldSmoke.barrel(level).setItem(TableWorldSmoke.REMOTE_SLOT, returned);
-            TableWorldSmoke.checkRemoteDisc(level);
+        } else if (sample == Sample.REMOTE_PENDING || sample == Sample.REMOTE_PLAY || sample == Sample.VORBIS_PLAY) {
+            var recording = sample == Sample.VORBIS_PLAY ? TableWorldSmoke.Recording.VORBIS : TableWorldSmoke.Recording.MP3;
+            TableWorldSmoke.barrel(level).setItem(recording.slot, returned);
+            TableWorldSmoke.checkRemoteDisc(level, recording);
         } else if (sample == Sample.DISC_EJECT) {
             TableWorldSmoke.barrel(level).setItem(TableWorldSmoke.EJECTED_MULTI_DISC_SLOT, returned);
             TableWorldSmoke.checkSavedMultiTrackDisc(level);

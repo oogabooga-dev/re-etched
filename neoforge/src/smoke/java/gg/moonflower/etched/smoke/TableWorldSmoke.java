@@ -65,7 +65,19 @@ final class TableWorldSmoke {
         player.getInventory().setItem(5, barrel.getItem(BoomboxWorldSmoke.BARREL_SLOT).copy());
     }
 
-    static void storeResult(ServerPlayer player, boolean remote) {
+    enum Recording {
+        LOCAL(8, ""), MP3(19, DiscHttpFixture.MP3_PATH), VORBIS(21, DiscHttpFixture.VORBIS_PATH);
+
+        final int slot;
+        final String path;
+
+        Recording(int slot, String path) {
+            this.slot = slot;
+            this.path = path;
+        }
+    }
+
+    static void storeResult(ServerPlayer player, Recording recording) {
         check(player.containerMenu.getSlot(0).getItem().isEmpty() && player.containerMenu.getSlot(1).getItem().isEmpty()
                 && player.containerMenu.getSlot(2).getItem().isEmpty(), "inputs consumed and output cleared");
         var barrel = barrel(player.serverLevel());
@@ -74,16 +86,14 @@ final class TableWorldSmoke {
         while (slot < inv.items.size() && !inv.getItem(slot).is(Etched.ETCHED_MUSIC_DISC.get())) slot++;
         check(slot < inv.items.size(), "disc in server inventory");
         var result = inv.removeItemNoUpdate(slot);
-        if (remote) {
-            var url = Mp3DiscFixture.base + Mp3DiscFixture.PATH;
+        barrel.setItem(recording.slot, result);
+        if (recording != Recording.LOCAL) {
+            var url = DiscHttpFixture.base + recording.path;
             check(Etched.ETCHED_MUSIC_DISC.get().singleRemoteTrack(result).orElseThrow().url().equals(url), "saved URL");
             var reference = Items.PAPER.getDefaultInstance();
             reference.set(DataComponents.CUSTOM_NAME, Component.literal(url));
-            barrel.setItem(20, reference);
-            barrel.setItem(REMOTE_SLOT, result);
-            checkRemoteDisc(player.serverLevel());
-        } else {
-            barrel.setItem(8, result);
+            barrel.setItem(recording.slot + 1, reference);
+            checkRemoteDisc(player.serverLevel(), recording);
         }
         barrel.setChanged();
         checkSavedRecording(player.serverLevel());
@@ -104,15 +114,13 @@ final class TableWorldSmoke {
                 && EtchedMusicDiscItem.getLabelSecondaryColor(result) == ComplexMusicLabelItem.getSecondaryColor(label), "disc appearance");
     }
 
-    static final int REMOTE_SLOT = 19;
-
-    static void checkRemoteDisc(ServerLevel level) {
+    static void checkRemoteDisc(ServerLevel level, Recording recording) {
         var barrel = barrel(level);
-        var reference = barrel.getItem(20).get(DataComponents.CUSTOM_NAME);
-        var disc = barrel.getItem(REMOTE_SLOT);
+        var reference = barrel.getItem(recording.slot + 1).get(DataComponents.CUSTOM_NAME);
+        var disc = barrel.getItem(recording.slot);
         var track = Etched.ETCHED_MUSIC_DISC.get().singleRemoteTrack(disc).orElseThrow();
-        check(reference != null && reference.getString().equals(track.url()) && track.url().endsWith(Mp3DiscFixture.PATH)
-                && track.artist().equals("Автор A") && track.title().getString().equals("Название A"), "reopened MP3 recording");
+        check(reference != null && reference.getString().equals(track.url()) && track.url().endsWith(recording.path)
+                && track.artist().equals("Автор A") && track.title().getString().equals("Название A"), "restored " + recording + " recording");
     }
 
     static final int EJECTED_MULTI_DISC_SLOT = 17;

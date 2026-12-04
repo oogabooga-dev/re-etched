@@ -13,8 +13,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
-final class Mp3DiscFixture {
-    static final String PATH = "/record.mp3?edition=1";
+final class DiscHttpFixture {
+    static final String MP3_PATH = "/record.mp3?edition=1";
+    static final String VORBIS_PATH = "/recording?edition=vorbis";
+    static final String VORBIS_PREVIEW = "/preview.ogg";
+    static volatile boolean vorbisClosed;
     static volatile boolean rejectedPageSent;
     static volatile boolean pendingOpen;
     static volatile boolean pendingClosed;
@@ -35,7 +38,7 @@ final class Mp3DiscFixture {
     private static CompletableFuture<Void> requests;
     static String base;
 
-    static void start() throws IOException {
+    static void start(byte[] vorbisPrefix) throws IOException {
         var listener = new ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"));
         listener.setSoTimeout(180_000);
         base = "http://127.0.0.1:" + listener.getLocalPort();
@@ -47,13 +50,28 @@ final class Mp3DiscFixture {
                 }
                 rejectedPageSent = true;
                 try (var metadata = listener.accept()) {
-                    request(metadata, "HEAD " + PATH);
+                    request(metadata, "HEAD " + MP3_PATH);
                     headers(metadata, "audio/mpeg; charset=binary", true);
+                }
+                try (var preview = listener.accept()) {
+                    request(preview, "HEAD " + VORBIS_PREVIEW);
+                    headers(preview, "audio/ogg", true);
+                }
+                try (var metadata = listener.accept()) {
+                    request(metadata, "HEAD " + VORBIS_PATH);
+                    headers(metadata, "Application/Ogg; codecs=vorbis", true);
                 }
                 stallUntilClosed(listener, () -> pendingOpen = true);
                 pendingClosed = true;
                 playUntilClosed(listener);
                 jukeboxFinished = true;
+                try (var vorbis = listener.accept()) {
+                    var input = request(vorbis, "GET " + VORBIS_PATH);
+                    headers(vorbis, "audio/ogg", false);
+                    vorbis.getOutputStream().write(vorbisPrefix);
+                    if (input.read() != -1) throw new AssertionError("Vorbis connection was reused");
+                }
+                vorbisClosed = true;
 
                 playFinite(listener);
                 stallUntilClosed(listener, () -> coverPending = true);
@@ -70,7 +88,7 @@ final class Mp3DiscFixture {
                 stallUntilClosed(listener, () -> boomboxPending = true);
                 boomboxPendingClosed = true;
                 try (var failed = listener.accept()) {
-                    request(failed, "GET " + PATH);
+                    request(failed, "GET " + MP3_PATH);
                     failed.getOutputStream().write("HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\n\r\n"
                             .getBytes(StandardCharsets.US_ASCII));
                 }
@@ -97,7 +115,7 @@ final class Mp3DiscFixture {
 
     private static void stallUntilClosed(ServerSocket listener, Runnable opened) throws IOException {
         try (var client = listener.accept()) {
-            var input = request(client, "GET " + PATH);
+            var input = request(client, "GET " + MP3_PATH);
             headers(client, "audio/mpeg", false);
             client.getOutputStream().write(new byte[]{'I', 'D', '3'});
             opened.run();
@@ -107,8 +125,8 @@ final class Mp3DiscFixture {
 
     private static void playFinite(ServerSocket listener) throws IOException {
         try (var finite = listener.accept(); var mp3 = Objects.requireNonNull(
-                Mp3DiscFixture.class.getResourceAsStream("/audio/mono.mp3"))) {
-            request(finite, "GET " + PATH);
+                DiscHttpFixture.class.getResourceAsStream("/audio/mono.mp3"))) {
+            request(finite, "GET " + MP3_PATH);
             headers(finite, "audio/mpeg", false);
             mp3.transferTo(finite.getOutputStream());
         }
@@ -116,8 +134,8 @@ final class Mp3DiscFixture {
 
     private static void playUntilClosed(ServerSocket listener) throws IOException {
         try (var client = listener.accept(); var mp3 = Objects.requireNonNull(
-                Mp3DiscFixture.class.getResourceAsStream("/audio/stereo-long.mp3"))) {
-            var input = request(client, "GET " + PATH);
+                DiscHttpFixture.class.getResourceAsStream("/audio/stereo-long.mp3"))) {
+            var input = request(client, "GET " + MP3_PATH);
             headers(client, "audio/mpeg", false);
             var output = client.getOutputStream();
             byte[] sample = mp3.readAllBytes();

@@ -59,7 +59,7 @@ public final class BoomboxPlaybackSmoke {
     }
 
     static boolean tick(Minecraft game) {
-        Mp3DiscFixture.checkRequests();
+        DiscHttpFixture.checkRequests();
         if (++ticks > 400) {
             var owner = game.player;
             var last = starts.isEmpty() ? null : starts.getLast();
@@ -224,28 +224,28 @@ public final class BoomboxPlaybackSmoke {
                 step = Step.MIXED_PAUSED;
             }
             case MIXED_PAUSED -> {
-                if (!Mp3DiscFixture.mixedBoxPlayingClosed || !BoomboxItem.isPaused(game.player.getMainHandItem())
+                if (!DiscHttpFixture.mixedBoxPlayingClosed || !BoomboxItem.isPaused(game.player.getMainHandItem())
                         || game.getSoundManager().isActive(starts.get(MIXED_REPEAT))) return false;
                 mutate(game, BoomboxPlaybackSmoke::toggleMain);
                 step = Step.MIXED_PENDING_PAUSE;
             }
             case MIXED_PENDING_PAUSE -> {
-                if (!Mp3DiscFixture.mixedBoxPendingPause) return false;
+                if (!DiscHttpFixture.mixedBoxPendingPause) return false;
                 mutate(game, BoomboxPlaybackSmoke::toggleMain);
                 step = Step.MIXED_CANCELLED;
             }
             case MIXED_CANCELLED -> {
-                if (!Mp3DiscFixture.mixedBoxPauseClosed || !BoomboxItem.isPaused(game.player.getMainHandItem())) return false;
+                if (!DiscHttpFixture.mixedBoxPauseClosed || !BoomboxItem.isPaused(game.player.getMainHandItem())) return false;
                 mutate(game, BoomboxPlaybackSmoke::toggleMain);
                 step = Step.MIXED_PENDING_REPLACE;
             }
             case MIXED_PENDING_REPLACE -> {
-                if (!Mp3DiscFixture.mixedBoxPendingReplace) return false;
+                if (!DiscHttpFixture.mixedBoxPendingReplace) return false;
                 mutate(game, owner -> BoomboxItem.setRecord(owner.getMainHandItem(), remoteDisc(owner)));
                 step = Step.REPLACEMENT;
             }
             case REPLACEMENT -> {
-                if (!Mp3DiscFixture.mixedBoxReplaceClosed || !at(game, MIXED_REPEAT + 1, game.player)) return false;
+                if (!DiscHttpFixture.mixedBoxReplaceClosed || !at(game, MIXED_REPEAT + 1, game.player)) return false;
                 observing = false;
                 game.level.disconnect();
                 game.disconnect();
@@ -255,12 +255,12 @@ public final class BoomboxPlaybackSmoke {
                 return true;
             }
             case REMOTE_PENDING -> {
-                if (!Mp3DiscFixture.boomboxPending) return false;
+                if (!DiscHttpFixture.boomboxPending) return false;
                 mutate(game, BoomboxPlaybackSmoke::toggleMain);
                 step = Step.CANCELLED;
             }
             case CANCELLED -> {
-                if (!Mp3DiscFixture.boomboxPendingClosed || !BoomboxItem.isPaused(game.player.getMainHandItem())) return false;
+                if (!DiscHttpFixture.boomboxPendingClosed || !BoomboxItem.isPaused(game.player.getMainHandItem())) return false;
                 mutate(game, BoomboxPlaybackSmoke::toggleMain);
                 step = Step.FAILED;
             }
@@ -308,7 +308,7 @@ public final class BoomboxPlaybackSmoke {
     }
 
     private static ItemStack remoteDisc(ServerPlayer owner) {
-        return TableWorldSmoke.barrel(owner.serverLevel()).getItem(TableWorldSmoke.REMOTE_SLOT).copy();
+        return TableWorldSmoke.barrel(owner.serverLevel()).getItem(TableWorldSmoke.Recording.MP3.slot).copy();
     }
 
     private static void movePlayer(Minecraft game) {

@@ -67,7 +67,7 @@ public final class AlbumJukeboxControlsSmoke {
     }
 
     static boolean tick(Minecraft game) {
-        Mp3DiscFixture.checkRequests();
+        DiscHttpFixture.checkRequests();
         if (++ticks > 400) throw new AssertionError("Album controls timeout at " + step + ", selection " + index + ", starts " + starts);
         if (pending != null) {
             if (!pending.isDone()) return false;
@@ -122,14 +122,14 @@ public final class AlbumJukeboxControlsSmoke {
                 index++;
             }
             case SKIP_PENDING -> {
-                if (!Mp3DiscFixture.albumPending) return false;
+                if (!DiscHttpFixture.albumPending) return false;
                 var screen = (AlbumJukeboxScreen) game.screen;
                 checkDisplay(game, screen, 2, 2, "Название A (1/1)");
                 click(screen, "Last");
                 step = Step.PLAY;
             }
             case CHECK_REMOTE_RELAY -> {
-                if (ticks < 25 || !Mp3DiscFixture.albumPendingClosed) return false;
+                if (ticks < 25 || !DiscHttpFixture.albumPendingClosed) return false;
                 if (starts.size() != index) throw new AssertionError("A stale URL selected the replacement track");
                 pending = server.submit(() -> relayRemote(server.overworld(), true));
                 step = Step.PLAY;
@@ -151,7 +151,7 @@ public final class AlbumJukeboxControlsSmoke {
             case UNPOWER -> {
                 if (ticks < 25) return false;
                 if (starts.size() != sequence.size()) throw new AssertionError("Powered jukebox restarted");
-                if (!Mp3DiscFixture.albumPlayingClosed) return false;
+                if (!DiscHttpFixture.albumPlayingClosed) return false;
                 pending = server.submit(() -> server.overworld().removeBlock(POS.east(), false));
                 step = Step.RESUMED;
             }
@@ -187,7 +187,7 @@ public final class AlbumJukeboxControlsSmoke {
         EtchedMusicDiscItem.setMusic(disc, header, header.withUrl("etched_smoke:missing_sound"),
                 header.withUrl(CAT).withTitle("First"), header.withUrl(THIRTEEN).withTitle("Second"));
         box.setItem(1, disc);
-        box.setItem(2, TableWorldSmoke.barrel(level).getItem(TableWorldSmoke.REMOTE_SLOT).copy());
+        box.setItem(2, TableWorldSmoke.barrel(level).getItem(TableWorldSmoke.Recording.MP3.slot).copy());
         box.setItem(6, Items.MUSIC_DISC_BLOCKS.getDefaultInstance());
         owner.teleportTo(level, POS.getX() + 0.5, POS.getY(), POS.getZ() + 1.5, 180, 0);
         owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
