@@ -30,7 +30,7 @@ public final class TableClientSmoke {
     private static Recording recording = Recording.LOCAL;
     private static int ticks;
     private static Step lastStep;
-    private static CompletableFuture<Void> saved;
+    private static CompletableFuture<Boolean> saved;
     private static CompletableFuture<Boolean> refilled;
 
     @SubscribeEvent
@@ -40,6 +40,7 @@ public final class TableClientSmoke {
         if (lastStep != step) {
             com.mojang.logging.LogUtils.getLogger().info("Table smoke: {}", step);
             lastStep = step;
+            ticks = 0;
         }
         if (++ticks > 4800) throw new AssertionError("Timed out at table step " + step + ", screen " + game.screen);
         if (step == Step.DISCONNECTED) {
@@ -176,23 +177,35 @@ public final class TableClientSmoke {
                 game.gameMode.handleInventoryMouseClick(menu.containerId, 2, 0, ClickType.QUICK_MOVE, player);
                 step = Step.CHECK_INVENTORY;
             }
-            case CHECK_INVENTORY -> {
+            case CHECK_INVENTORY, REMOTE_INVENTORY -> {
+                if (saved != null && !saved.isDone()) return;
+                if (saved != null && saved.join()) {
+                    saved = null;
+                    step = recording == Recording.LOCAL ? Step.SAVE : Step.REMOTE_SAVE;
+                    return;
+                }
                 if (menu.getSlot(0).hasItem() || menu.getSlot(1).hasItem()) return;
                 var server = game.getSingleplayerServer();
                 var id = player.getUUID();
+                var taken = recording;
+                int menuId = menu.containerId;
                 saved = server.submit(() -> {
                     var owner = server.getPlayerList().getPlayer(id);
-                    TableWorldSmoke.storeResult(owner, Recording.LOCAL);
-                    var barrel = TableWorldSmoke.barrel(owner.serverLevel());
-                    owner.containerMenu.getSlot(0).set(barrel.getItem(1).copyWithCount(1));
-                    owner.containerMenu.getSlot(1).set(barrel.getItem(7).copyWithCount(1));
-                    owner.containerMenu.broadcastChanges();
+                    var serverMenu = owner.containerMenu;
+                    if (serverMenu.containerId != menuId) throw new AssertionError("Server closed the etching table");
+                    // Client prediction can clear its slots before the server processes the click.
+                    if (serverMenu.getSlot(0).hasItem() || serverMenu.getSlot(1).hasItem()) return false;
+                    TableWorldSmoke.storeResult(owner, taken);
+                    if (taken == Recording.LOCAL) {
+                        var barrel = TableWorldSmoke.barrel(owner.serverLevel());
+                        serverMenu.getSlot(0).set(barrel.getItem(1).copyWithCount(1));
+                        serverMenu.getSlot(1).set(barrel.getItem(7).copyWithCount(1));
+                        serverMenu.broadcastChanges();
+                    }
+                    return true;
                 });
-                step = Step.SAVE;
             }
             case SAVE -> {
-                if (!saved.isDone()) return;
-                saved.join();
                 try (var vorbis = game.getResourceManager().open(ResourceLocation.withDefaultNamespace("sounds/records/cat.ogg"))) {
                     var prefix = vorbis.readNBytes(65_536);
                     if (prefix.length != 65_536) throw new AssertionError("Short Vorbis fixture");
@@ -238,20 +251,7 @@ public final class TableClientSmoke {
                 game.gameMode.handleInventoryMouseClick(menu.containerId, 2, 0, ClickType.QUICK_MOVE, player);
                 step = Step.REMOTE_INVENTORY;
             }
-            case REMOTE_INVENTORY -> {
-                if (menu.getSlot(0).hasItem() || menu.getSlot(1).hasItem()) return;
-                var server = game.getSingleplayerServer();
-                var id = player.getUUID();
-                saved = server.submit(() -> {
-                    var owner = server.getPlayerList().getPlayer(id);
-                    TableWorldSmoke.storeResult(owner, recording);
-
-                });
-                step = Step.REMOTE_SAVE;
-            }
             case REMOTE_SAVE -> {
-                if (!saved.isDone()) return;
-                saved.join();
                 player.closeContainer();
                 if (recording != Recording.SOUNDCLOUD_SET) {
                     recording = Recording.values()[recording.ordinal() + 1];

@@ -172,6 +172,7 @@ final class RadioClientSmoke {
             }
             case PLAYBACK -> {
                 if (!stations[stationIndex].tick(game, (RadioScreen) game.screen)) return false;
+                ticks = 0;
                 if (++stationIndex < stations.length) return false;
                 var ownerId = game.player.getUUID();
                 // Walking away must close the screen on both sides.
@@ -186,6 +187,7 @@ final class RadioClientSmoke {
                 return game.screen == null && game.player.distanceToSqr(2.5, 100, 1.5) < 2;
             }
         }
+        ticks = 0;
         return false;
     }
 

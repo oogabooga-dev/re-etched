@@ -259,6 +259,7 @@ def stageTableClientWorld = tasks.register('stageTableClientWorld', Sync) {
     exclude 'session.lock'
 }
 tasks.named('runTableClientSmoke') {
+    timeout = Duration.ofMinutes(25)
     dependsOn stageTableClientWorld
     doFirst {
         def clientConfig = layout.buildDirectory.file('smoke/tableClientSmoke/config/etched-client.toml').get().asFile
