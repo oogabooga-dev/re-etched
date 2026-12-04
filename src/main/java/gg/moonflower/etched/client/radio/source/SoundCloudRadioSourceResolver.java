@@ -122,6 +122,13 @@ public final class SoundCloudRadioSourceResolver implements RadioSourceProgramRe
         return new RadioSourceProgram(RadioSourceProgram.Kind.SERVICE_TRACKS, input, tracks);
     }
 
+    public java.util.Optional<URI> discArtwork(URI input, RadioResolveContext context) throws RadioSourceException {
+        if (!supports(input)) return java.util.Optional.empty();
+        var page = resolvePage(input, context, new AuthState());
+        String artwork = optionalString(page, "artwork_url");
+        return artwork == null ? java.util.Optional.empty() : java.util.Optional.of(parseHttpUri(artwork, "SoundCloud artwork"));
+    }
+
     /** Looks up permanent page URLs and credits without opening any audio stream. */
     public List<DiscTrackMetadata> readDiscMetadata(URI input, RadioResolveContext context) throws RadioSourceException {
         if (!supports(input)) {

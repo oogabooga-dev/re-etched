@@ -45,6 +45,16 @@ class BandcampRadioSourceResolverTest {
     };
 
     @Test
+    void artworkUsesTheAlbumArtIdAndSkipsMissingArtwork() throws Exception {
+        var router = new RequestRouter().add(ALBUM, response(ALBUM, 200, html("{\"current\":{\"art_id\":4123}}")))
+                .add(TRACK, response(TRACK, 200, html("{\"current\":{\"art_id\":null}}")));
+        var resolver = new BandcampRadioSourceResolver();
+        var context = context(router.transport(), limits());
+        assertEquals(URI.create("https://f4.bcbits.com/img/a4123_1.jpg"), resolver.discArtwork(ALBUM, context).orElseThrow());
+        assertTrue(resolver.discArtwork(TRACK, context).isEmpty());
+    }
+
+    @Test
     void acceptsOnlyStrictBandcampHttpHostsWithoutUserInfo() {
         BandcampRadioSourceResolver resolver = new BandcampRadioSourceResolver();
 

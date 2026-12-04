@@ -44,6 +44,10 @@ public final class AlbumCoverModel extends BakedModelWrapper<BakedModel> {
                     BakedModel cover = covers.get(BuiltInRegistries.ITEM.getKey(record.getItem()));
                     if (cover != null) return cover;
                 }
+                if (record.is(Etched.ETCHED_MUSIC_DISC.get())) {
+                    var album = Etched.ETCHED_MUSIC_DISC.get().getAlbum(record);
+                    if (album.isPresent()) return ProviderArtwork.resolve(album.get().url(), base);
+                }
                 return base;
             }
         };
@@ -58,6 +62,9 @@ public final class AlbumCoverModel extends BakedModelWrapper<BakedModel> {
         resources.listResources("models/item/etched_album_cover", id -> id.getPath().endsWith(".json"))
                 .keySet().forEach(file -> event.register(ModelResourceLocation.standalone(MODEL_FILES.fileToId(file))));
     }
+
+    @SubscribeEvent
+    public static void onReload(ModelEvent.BakingCompleted event) { ProviderArtwork.clear(); }
 
     @SubscribeEvent
     public static void bindCoverModels(ModelEvent.ModifyBakingResult event) {

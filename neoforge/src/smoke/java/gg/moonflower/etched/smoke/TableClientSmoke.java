@@ -25,12 +25,13 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 @EventBusSubscriber(modid = "etched_smoke", value = Dist.CLIENT)
 public final class TableClientSmoke {
-    private enum Step { RADIO, PROVIDERS, OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, REMOTE_INPUT, REMOTE_REJECT, REMOTE_OPEN, REMOTE_PREVIEW, REMOTE_TAKE, REMOTE_INVENTORY, REMOTE_SAVE, COVER, JUKEBOX, ALBUM_PLAYBACK, ALBUM_CONTROLS, ALBUM_JUKEBOX, MINECART, BOOMBOX, BOOMBOX_PLAYBACK, DISCONNECTED, DONE }
+    private enum Step { RADIO, PROVIDERS, OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, REMOTE_INPUT, REMOTE_REJECT, REMOTE_REFILL, REMOTE_OPEN, REMOTE_PREVIEW, REMOTE_TAKE, REMOTE_INVENTORY, REMOTE_SAVE, COVER, JUKEBOX, ALBUM_PLAYBACK, ALBUM_CONTROLS, ALBUM_JUKEBOX, MINECART, PROVIDER_COVER, BOOMBOX, BOOMBOX_PLAYBACK, DISCONNECTED, DONE }
     private static Step step = Step.RADIO;
     private static Recording recording = Recording.LOCAL;
     private static int ticks;
     private static Step lastStep;
     private static CompletableFuture<Void> saved;
+    private static CompletableFuture<Boolean> refilled;
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) throws IOException {
@@ -79,7 +80,11 @@ public final class TableClientSmoke {
             return;
         }
         if (step == Step.MINECART) {
-            if (MinecartClientSmoke.tick(game)) step = Step.BOOMBOX;
+            if (MinecartClientSmoke.tick(game)) step = Step.PROVIDER_COVER;
+            return;
+        }
+        if (step == Step.PROVIDER_COVER) {
+            if (ProviderCoverSmoke.tick(game)) step = Step.BOOMBOX;
             return;
         }
         if (step == Step.BOOMBOX) {
@@ -105,6 +110,26 @@ public final class TableClientSmoke {
             DiscModelSmoke.checkLayers(game, resetCover, Map.of(0, "etched:item/default_album_cover"));
             game.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, TableWorldSmoke.hit(TableWorldSmoke.TABLE));
             step = Step.INSERT;
+            return;
+        }
+        if (step == Step.REMOTE_REFILL) {
+            if (refilled != null && !refilled.isDone()) return;
+            if (refilled != null && refilled.join()) {
+                refilled = null;
+                step = Step.REMOTE_OPEN;
+                return;
+            }
+            var server = game.getSingleplayerServer();
+            var id = player.getUUID();
+            refilled = server.submit(() -> {
+                var owner = server.getPlayerList().getPlayer(id);
+                if (owner.containerMenu != owner.inventoryMenu) return false;
+                var barrel = TableWorldSmoke.barrel(owner.serverLevel());
+                owner.getInventory().setItem(1, barrel.getItem(1).copyWithCount(1));
+                owner.getInventory().setItem(2, barrel.getItem(7).copyWithCount(1));
+                owner.inventoryMenu.sendAllDataToRemote();
+                return true;
+            });
             return;
         }
         if (step == Step.REMOTE_OPEN) {
@@ -216,12 +241,7 @@ public final class TableClientSmoke {
                 saved = server.submit(() -> {
                     var owner = server.getPlayerList().getPlayer(id);
                     TableWorldSmoke.storeResult(owner, recording);
-                    if (recording != Recording.SOUNDCLOUD_SET) {
-                        var barrel = TableWorldSmoke.barrel(owner.serverLevel());
-                        owner.getInventory().setItem(1, barrel.getItem(1).copyWithCount(1));
-                        owner.getInventory().setItem(2, barrel.getItem(7).copyWithCount(1));
-                        owner.containerMenu.broadcastChanges();
-                    }
+
                 });
                 step = Step.REMOTE_SAVE;
             }
@@ -231,7 +251,7 @@ public final class TableClientSmoke {
                 player.closeContainer();
                 if (recording != Recording.SOUNDCLOUD_SET) {
                     recording = Recording.values()[recording.ordinal() + 1];
-                    step = Step.REMOTE_OPEN;
+                    step = Step.REMOTE_REFILL;
                 } else {
                     step = Step.COVER;
                 }

@@ -93,6 +93,15 @@ public final class BandcampRadioSourceResolver implements RadioSourceProgramReso
         return parsePage(page.uri(), page.root(), context);
     }
 
+    public java.util.Optional<URI> discArtwork(URI input, RadioResolveContext context) throws RadioSourceException {
+        JsonObject page = fetchPageData(input, context).root();
+        var current = page.get("current");
+        if (current == null || !current.isJsonObject()) return java.util.Optional.empty();
+        var id = current.getAsJsonObject().get("art_id");
+        if (id == null || !id.isJsonPrimitive() || !id.getAsString().matches("[0-9]{1,20}")) return java.util.Optional.empty();
+        return java.util.Optional.of(URI.create("https://f4.bcbits.com/img/a" + id.getAsString() + "_1.jpg"));
+    }
+
     /** The first entry describes the input page. Album tracks follow it in the order printed on the page. */
     public List<DiscTrackMetadata> readDiscMetadata(URI input, RadioResolveContext context) throws RadioSourceException {
         PageData page = fetchPageData(input, context);

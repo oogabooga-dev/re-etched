@@ -17,6 +17,7 @@ for (name in ['RadioAudioStream', 'AbstractRadioAudioStream', 'RadioMp3AudioStre
               'RadioAacAudioStream', 'RadioMonoAudioStream', 'RadioWaveAudioStream', 'RadioStreamPipeline']) {
     sharedSources.include streamPackage + name + '.java'
 }
+sharedSources.include 'gg/moonflower/etched/client/render/item/AlbumImageProcessor.java'
 sharedSources.include 'gg/moonflower/etched/common/entity/WorkAtNoteBlock.java', 'gg/moonflower/etched/common/item/PortalRadioItem.java'
 sharedSources.include 'gg/moonflower/etched/api/sound/stream/MonoWrapper.java', 'gg/moonflower/etched/api/util/WaveDataReader.java'
 sharedSources.include 'gg/moonflower/etched/common/blockentity/RadioControlState.java',
@@ -157,6 +158,7 @@ processResources {
         include 'textures/item/gold_label.png'
         include 'models/item/etched_album_cover/*.json', 'textures/item/default_album_cover.png',
                 'textures/item/vanilla_album_cover.png', 'textures/item/blank_album_cover.png'
+        include 'textures/item/album_cover_overlay.png'
         include 'models/item/music_label.json', 'models/item/complex_music_label.json'
         include 'textures/item/music_label_top.png', 'textures/item/music_label_bottom.png'
         include 'textures/gui/edit_music_label.png', 'textures/gui/label.png'

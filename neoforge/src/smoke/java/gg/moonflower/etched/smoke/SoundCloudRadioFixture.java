@@ -11,6 +11,7 @@ import java.util.Objects;
 
 /** Loopback discovery, API and audio responses for one finite two-track SoundCloud set. */
 public final class SoundCloudRadioFixture {
+    static final String COVER_PATH = "/cover.jpg?fixture=" + java.util.UUID.randomUUID();
     static final String SET_URL = "https://soundcloud.com/etched-smoke/sets/formats";
     static final String SINGLE_URL = "https://soundcloud.com/etched-smoke/single";
     static final String GUEST_URL = "https://soundcloud.com/guest/encore";
@@ -68,16 +69,28 @@ public final class SoundCloudRadioFixture {
     }
 
     static void playDiscSet() throws IOException {
+        discovery();
+        String mp3 = rendition("/progressive", "mp3", "progressive", "audio/mpeg");
+        String aac = rendition("/aac160", "aac_160k", "hls", "audio/mp4");
+        discTrack(SINGLE_URL, mp3);
+        mediaUrl("/progressive?client_id=fixture", "/sample.mp3");
+        file("/sample.mp3", "audio/mpeg", "/audio/stereo-long.mp3");
+        discTrack(GUEST_URL, aac);
+        mediaUrl("/aac160?client_id=fixture", "/aac/playlist.m3u8");
+        serveAac();
+    }
+
+    static void serveArtwork() {
         try (listener) {
             discovery();
-            String mp3 = rendition("/progressive", "mp3", "progressive", "audio/mpeg");
-            String aac = rendition("/aac160", "aac_160k", "hls", "audio/mp4");
-            discTrack(SINGLE_URL, mp3);
-            mediaUrl("/progressive?client_id=fixture", "/sample.mp3");
-            file("/sample.mp3", "audio/mpeg", "/audio/stereo-long.mp3");
-            discTrack(GUEST_URL, aac);
-            mediaUrl("/aac160?client_id=fixture", "/aac/playlist.m3u8");
-            serveAac();
+            text(resolvePath(SET_URL), "application/json", "{\"artwork_url\":\"" + localUrl(COVER_PATH) + "\"}");
+            var image = new java.awt.image.BufferedImage(32, 32, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) image.setRGB(x, y, 0xD00000);
+            var encoded = new java.io.ByteArrayOutputStream();
+            if (!javax.imageio.ImageIO.write(image, "JPEG", encoded)) throw new IOException("Missing JPEG fixture writer");
+            DirectRadioClientSmoke.serveResponse(listener, COVER_PATH, "200 OK", "image/jpeg", encoded.toByteArray());
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
         }
     }
 
