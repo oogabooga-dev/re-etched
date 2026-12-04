@@ -64,6 +64,27 @@ final class LabelWorldSmoke {
                 && ComplexMusicLabelItem.getPrimaryColor(complex) == red
                 && ComplexMusicLabelItem.getSecondaryColor(complex) == blue, "complex inscription and colors");
         check(CauldronInteraction.WATER.map().get(simple.getItem()) == CauldronInteraction.DYED_ITEM, "washable label");
+        var pos = barrel.getBlockPos().above(3);
+        var cauldron = net.minecraft.world.level.block.Blocks.WATER_CAULDRON.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 2);
+        level.setBlockAndUpdate(pos, cauldron);
+        var washer = FakePlayerFactory.getMinecraft(level);
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        var held = washer.getItemInHand(hand);
+        var original = complex.copyWithCount(3);
+        original.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Sleeve"));
+        washer.setItemInHand(hand, original);
+        try {
+            var action = level.getBlockState(pos).useItemOn(original, level, washer, hand, TableWorldSmoke.hit(pos));
+            var washed = washer.getItemInHand(hand);
+            check(action.consumesAction() && washed.is(Etched.MUSIC_LABEL.get()) && washed.getCount() == 3
+                    && !washed.has(Etched.LABEL_COLORS.get()) && washed.getHoverName().getString().equals("Sleeve")
+                    && TEXT.equals(washed.get(Etched.LABEL_TEXT.get()))
+                    && level.getBlockState(pos).getValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL) == 1, "wash complex labels");
+        } finally {
+            washer.setItemInHand(hand, held);
+            level.removeBlock(pos, false);
+        }
         check(level.getServer().getAdvancements().get(ResourceLocation.fromNamespaceAndPath("etched", "recipes/misc/music_label")) != null,
                 "recipe unlock");
     }

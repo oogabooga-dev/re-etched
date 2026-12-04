@@ -219,6 +219,16 @@ public final class Etched {
         event.enqueueWork(() -> {
             CauldronInteraction.WATER.map().put(BLANK_MUSIC_DISC.get(), CauldronInteraction.DYED_ITEM);
             CauldronInteraction.WATER.map().put(MUSIC_LABEL.get(), CauldronInteraction.DYED_ITEM);
+            CauldronInteraction.WATER.map().put(COMPLEX_MUSIC_LABEL.get(), (state, level, pos, player, hand, stack) -> {
+                if (!level.isClientSide) {
+                    var washed = stack.transmuteCopy(MUSIC_LABEL.get());
+                    washed.remove(LABEL_COLORS.get());
+                    player.setItemInHand(hand, washed);
+                    player.awardStat(net.minecraft.stats.Stats.CLEAN_ARMOR);
+                    net.minecraft.world.level.block.LayeredCauldronBlock.lowerFillLevel(state, level, pos);
+                }
+                return net.minecraft.world.ItemInteractionResult.sidedSuccess(level.isClientSide);
+            });
         });
     }
 
