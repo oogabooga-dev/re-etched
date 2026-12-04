@@ -14,10 +14,10 @@ def streamPackage = 'gg/moonflower/etched/client/radio/stream/'
 def sharedSources = objects.sourceDirectorySet('sharedSources', 'Shared 4.x sources')
 sharedSources.srcDir '../src/main/java'
 for (name in ['RadioAudioStream', 'AbstractRadioAudioStream', 'RadioMp3AudioStream',
-              'RadioAacAudioStream', 'RadioMonoAudioStream']) {
+              'RadioAacAudioStream', 'RadioMonoAudioStream', 'RadioWaveAudioStream', 'RadioStreamPipeline']) {
     sharedSources.include streamPackage + name + '.java'
 }
-sharedSources.include 'gg/moonflower/etched/api/sound/stream/MonoWrapper.java'
+sharedSources.include 'gg/moonflower/etched/api/sound/stream/MonoWrapper.java', 'gg/moonflower/etched/api/util/WaveDataReader.java'
 sharedSources.include 'gg/moonflower/etched/common/blockentity/RadioControlState.java',
         'gg/moonflower/etched/common/radio/RadioConfiguration.java',
         'gg/moonflower/etched/common/radio/RadioUrlValidator.java'
@@ -43,7 +43,7 @@ sourceSets.main.java.source(sharedSources)
 sourceSets.test.java {
     srcDir '../src/test/java'
     for (name in ['RecordStreamLoaderTest', 'RadioCancellationTest', 'RadioSessionTest', 'RadioReconnectPolicyTest', 'RadioConnectionSchedulerTest',
-                  'RadioStatusMessagesTest', 'stream/IcyInputStreamTest', 'stream/RadioStreamPipelineTest',
+                  'RadioStatusMessagesTest', 'stream/IcyInputStreamTest', 'stream/RadioStreamPipelineTest', 'stream/RadioWaveAudioStreamTest',
                   'stream/RadioBufferedInputStreamTest', 'stream/RadioPcmBufferTest', 'net/RadioHttpTransportImplTest',
                   'net/TestHttpServer', 'net/DefaultRadioNetworkPolicyTest', 'net/DirectRadioSourceResolverOwnershipTest',
                   'source/RadioPlaylistParserTest', 'source/DirectRadioSourceResolverTest', 'source/DirectRadioSourceProgramTest',

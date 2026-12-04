@@ -25,9 +25,9 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 @EventBusSubscriber(modid = "etched_smoke", value = Dist.CLIENT)
 public final class TableClientSmoke {
-    private enum Step { RADIO, PROVIDERS, OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, REMOTE_INPUT, REMOTE_REJECT, VORBIS_OPEN, VORBIS_PREVIEW, REMOTE_TAKE, REMOTE_INVENTORY, REMOTE_SAVE, COVER, JUKEBOX, ALBUM_PLAYBACK, ALBUM_CONTROLS, ALBUM_JUKEBOX, BOOMBOX, BOOMBOX_PLAYBACK, DISCONNECTED, DONE }
+    private enum Step { RADIO, PROVIDERS, OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, REMOTE_INPUT, REMOTE_REJECT, REMOTE_OPEN, REMOTE_PREVIEW, REMOTE_TAKE, REMOTE_INVENTORY, REMOTE_SAVE, COVER, JUKEBOX, ALBUM_PLAYBACK, ALBUM_CONTROLS, ALBUM_JUKEBOX, BOOMBOX, BOOMBOX_PLAYBACK, DISCONNECTED, DONE }
     private static Step step = Step.RADIO;
-    private static Recording recording = Recording.MP3;
+    private static Recording recording = Recording.LOCAL;
     private static int ticks;
     private static Step lastStep;
     private static CompletableFuture<Void> saved;
@@ -43,7 +43,7 @@ public final class TableClientSmoke {
         if (++ticks > 4800) throw new AssertionError("Timed out at table step " + step + ", screen " + game.screen);
         if (step == Step.DISCONNECTED) {
             if (!DiscHttpFixture.checkRequests()) return;
-            InstalledJarSmoke.pass("radio block models, item icon and station synchronization passed; tuned and reopened two radios, applied Play and Stop under redstone, ignored stale and invalid commands; confirmed, selected, removed and cleared recent stations; played direct MP3 and Ogg/Vorbis and followed M3U and PLS fallback stations, displayed two ICY track titles and the radio fallback on one playing channel, completed a Bandcamp track and two-track album in order, played a SoundCloud set from MP3 through segmented AAC, stayed responsive on stalled sockets, closed each connection on redstone and Stop; both dominant arms, playing and paused boombox transforms, attack swing and inventory pose passed; boombox followed the player and dropped item, switched hands, looped an inventory album, stopped on pause, pickup and world exit; carried and dropped the etched MP3 boombox, cancelled a pending request, reported a failed download and repeated a finite track; opened and reopened the boombox menu, moved a cover manually and by shift-click and saved one playable from a stack; boombox icon and held models, synchronized pause and contained records in tooltip; base model on persisted grindstone result; etched local, HTTP MP3 and Ogg/Vorbis discs, played Vorbis from its saved URL and closed the connection on ejection, cancelled pending and playing MP3 downloads on ejection; opened, filled, reopened and emptied a slot in the album menu; played and ejected table recording, pack-only sound and vanilla Cat through positional OpenAL channels; mixed cover played local, MP3 and local tracks in order, cancelled the pending or playing MP3 on ejection and returned the intact cover; local album advanced in order and stopped at the end; enabled hopper retained the waiting album until the jukebox was free, then played both tracks; standalone multi-track discs skipped the header, finished in order and cancelled remaining tracks on ejection; moved records and a filled cover through the album jukebox screen and reopened its nine synchronized slots; album jukebox played on chunk load, looped across sparse slots and a cover, reset on redstone, stopped on empty and on block removal; Last/Next, slot highlight and viewer selection passed for local tracks and MP3; finished a finite MP3 into the adjacent selection, skipped a pending download, stopped the stream on redstone and resumed at the first occupied slot");
+            InstalledJarSmoke.pass("radio block models, item icon and station synchronization passed; tuned and reopened two radios, applied Play and Stop under redstone, ignored stale and invalid commands; confirmed, selected, removed and cleared recent stations; played direct MP3 and Ogg/Vorbis and followed M3U and PLS fallback stations, displayed two ICY track titles and the radio fallback on one playing channel, completed a Bandcamp track and two-track album in order, played a SoundCloud set from MP3 through segmented AAC, stayed responsive on stalled sockets, closed each connection on redstone and Stop; both dominant arms, playing and paused boombox transforms, attack swing and inventory pose passed; boombox followed the player and dropped item, switched hands, looped an inventory album, stopped on pause, pickup and world exit; carried and dropped the etched MP3 boombox, cancelled a pending request, reported a failed download and repeated a finite track; opened and reopened the boombox menu, moved a cover manually and by shift-click and saved one playable from a stack; boombox icon and held models, synchronized pause and contained records in tooltip; base model on persisted grindstone result; etched local, HTTP MP3, Ogg/Vorbis and PCM WAV discs, played Vorbis and WAV from their saved URLs and closed both connections on ejection, cancelled pending and playing MP3 downloads on ejection; opened, filled, reopened and emptied a slot in the album menu; played and ejected table recording, pack-only sound and vanilla Cat through positional OpenAL channels; mixed cover played local, MP3 and local tracks in order, cancelled the pending or playing MP3 on ejection and returned the intact cover; local album advanced in order and stopped at the end; enabled hopper retained the waiting album until the jukebox was free, then played both tracks; standalone multi-track discs skipped the header, finished in order and cancelled remaining tracks on ejection; moved records and a filled cover through the album jukebox screen and reopened its nine synchronized slots; album jukebox played on chunk load, looped across sparse slots and a cover, reset on redstone, stopped on empty and on block removal; Last/Next, slot highlight and viewer selection passed for local tracks and MP3; finished a finite MP3 into the adjacent selection, skipped a pending download, stopped the stream on redstone and resumed at the first occupied slot");
             step = Step.DONE;
             game.stop();
             return;
@@ -103,7 +103,7 @@ public final class TableClientSmoke {
             step = Step.INSERT;
             return;
         }
-        if (step == Step.VORBIS_OPEN) {
+        if (step == Step.REMOTE_OPEN) {
             if (game.screen != null || !player.getInventory().getItem(1).is(Etched.BLANK_MUSIC_DISC.get())
                     || !player.getInventory().getItem(2).is(Etched.COMPLEX_MUSIC_LABEL.get())) return;
             game.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, TableWorldSmoke.hit(TableWorldSmoke.TABLE));
@@ -116,7 +116,7 @@ public final class TableClientSmoke {
             case INSERT -> {
                 game.gameMode.handleInventoryMouseClick(menu.containerId, 31, 0, ClickType.QUICK_MOVE, player);
                 game.gameMode.handleInventoryMouseClick(menu.containerId, 32, 0, ClickType.QUICK_MOVE, player);
-                step = recording == Recording.VORBIS ? Step.REMOTE_INPUT : Step.TYPE;
+                step = recording == Recording.LOCAL ? Step.TYPE : Step.REMOTE_INPUT;
             }
             case TYPE -> {
                 var field = field(screen);
@@ -164,14 +164,15 @@ public final class TableClientSmoke {
                     var prefix = vorbis.readNBytes(65_536);
                     if (prefix.length != 65_536) throw new AssertionError("Short Vorbis fixture");
                     DiscHttpFixture.start(prefix);
+                    recording = Recording.MP3;
                 }
                 step = Step.REMOTE_INPUT;
             }
             case REMOTE_INPUT -> {
                 if (!menu.getSlot(0).hasItem() || !menu.getSlot(1).hasItem() || !field(screen).isVisible()) return;
-                if (recording == Recording.VORBIS) {
-                    field(screen).setValue(DiscHttpFixture.base + DiscHttpFixture.VORBIS_PREVIEW);
-                    step = Step.VORBIS_PREVIEW;
+                if (recording != Recording.MP3) {
+                    field(screen).setValue(DiscHttpFixture.base + previewPath());
+                    step = Step.REMOTE_PREVIEW;
                 } else {
                     field(screen).setValue(DiscHttpFixture.base + "/page.mp3");
                     step = Step.REMOTE_REJECT;
@@ -185,11 +186,11 @@ public final class TableClientSmoke {
                 field(screen).setValue(DiscHttpFixture.base + recording.path);
                 step = Step.REMOTE_TAKE;
             }
-            case VORBIS_PREVIEW -> {
+            case REMOTE_PREVIEW -> {
                 DiscHttpFixture.checkRequests();
                 var result = menu.getSlot(2).getItem();
                 if (!Etched.ETCHED_MUSIC_DISC.get().singleRemoteTrack(result)
-                        .map(track -> track.url().equals(DiscHttpFixture.base + DiscHttpFixture.VORBIS_PREVIEW)).orElse(false)) return;
+                        .map(track -> track.url().equals(DiscHttpFixture.base + previewPath())).orElse(false)) return;
                 field(screen).setValue(DiscHttpFixture.base + recording.path);
                 step = Step.REMOTE_TAKE;
             }
@@ -208,7 +209,7 @@ public final class TableClientSmoke {
                 saved = server.submit(() -> {
                     var owner = server.getPlayerList().getPlayer(id);
                     TableWorldSmoke.storeResult(owner, recording);
-                    if (recording == Recording.MP3) {
+                    if (recording != Recording.WAV) {
                         var barrel = TableWorldSmoke.barrel(owner.serverLevel());
                         owner.getInventory().setItem(1, barrel.getItem(1).copyWithCount(1));
                         owner.getInventory().setItem(2, barrel.getItem(7).copyWithCount(1));
@@ -221,9 +222,9 @@ public final class TableClientSmoke {
                 if (!saved.isDone()) return;
                 saved.join();
                 player.closeContainer();
-                if (recording == Recording.MP3) {
-                    recording = Recording.VORBIS;
-                    step = Step.VORBIS_OPEN;
+                if (recording != Recording.WAV) {
+                    recording = recording == Recording.MP3 ? Recording.VORBIS : Recording.WAV;
+                    step = Step.REMOTE_OPEN;
                 } else {
                     step = Step.COVER;
                 }
@@ -245,6 +246,10 @@ public final class TableClientSmoke {
                 throw new AssertionError("Wrong front texture for album jukebox: " + sprite);
             }
         }
+    }
+
+    private static String previewPath() {
+        return recording == Recording.VORBIS ? DiscHttpFixture.VORBIS_PREVIEW : DiscHttpFixture.WAV_PREVIEW;
     }
 
     private static EditBox field(EtchingScreen screen) {

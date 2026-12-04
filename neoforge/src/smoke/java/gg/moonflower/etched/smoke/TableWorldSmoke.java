@@ -66,7 +66,8 @@ final class TableWorldSmoke {
     }
 
     enum Recording {
-        LOCAL(8, ""), MP3(19, DiscHttpFixture.MP3_PATH), VORBIS(21, DiscHttpFixture.VORBIS_PATH);
+        LOCAL(8, ""), MP3(19, DiscHttpFixture.MP3_PATH), VORBIS(21, DiscHttpFixture.VORBIS_PATH),
+        WAV(23, DiscHttpFixture.WAV_PATH);
 
         final int slot;
         final String path;

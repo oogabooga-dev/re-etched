@@ -1,6 +1,8 @@
 package gg.moonflower.etched.smoke;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -10,13 +12,22 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+
+import javax.sound.sampled.AudioFileFormat;
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioInputStream;
+import javax.sound.sampled.AudioSystem;
 
 final class DiscHttpFixture {
     static final String MP3_PATH = "/record.mp3?edition=1";
     static final String VORBIS_PATH = "/recording?edition=vorbis";
     static final String VORBIS_PREVIEW = "/preview.ogg";
+    static final String WAV_PATH = "/recording?edition=wav";
+    static final String WAV_PREVIEW = "/preview.wav";
+    static volatile boolean wavClosed;
     static volatile boolean vorbisClosed;
     static volatile boolean rejectedPageSent;
     static volatile boolean pendingOpen;
@@ -49,29 +60,19 @@ final class DiscHttpFixture {
                     headers(html, "text/html", true);
                 }
                 rejectedPageSent = true;
-                try (var metadata = listener.accept()) {
-                    request(metadata, "HEAD " + MP3_PATH);
-                    headers(metadata, "audio/mpeg; charset=binary", true);
-                }
-                try (var preview = listener.accept()) {
-                    request(preview, "HEAD " + VORBIS_PREVIEW);
-                    headers(preview, "audio/ogg", true);
-                }
-                try (var metadata = listener.accept()) {
-                    request(metadata, "HEAD " + VORBIS_PATH);
-                    headers(metadata, "Application/Ogg; codecs=vorbis", true);
-                }
+                metadata(listener, MP3_PATH, "audio/mpeg; charset=binary");
+                metadata(listener, VORBIS_PREVIEW, "audio/ogg");
+                metadata(listener, VORBIS_PATH, "Application/Ogg; codecs=vorbis");
+                metadata(listener, WAV_PREVIEW, "audio/wav");
+                metadata(listener, WAV_PATH, "audio/x-wav");
                 stallUntilClosed(listener, () -> pendingOpen = true);
                 pendingClosed = true;
                 playUntilClosed(listener);
                 jukeboxFinished = true;
-                try (var vorbis = listener.accept()) {
-                    var input = request(vorbis, "GET " + VORBIS_PATH);
-                    headers(vorbis, "audio/ogg", false);
-                    vorbis.getOutputStream().write(vorbisPrefix);
-                    if (input.read() != -1) throw new AssertionError("Vorbis connection was reused");
-                }
+                prefixUntilClosed(listener, VORBIS_PATH, "audio/ogg", vorbisPrefix);
                 vorbisClosed = true;
+                prefixUntilClosed(listener, WAV_PATH, "audio/wav", wavPrefix());
+                wavClosed = true;
 
                 playFinite(listener);
                 stallUntilClosed(listener, () -> coverPending = true);
@@ -111,6 +112,37 @@ final class DiscHttpFixture {
                 throw new UncheckedIOException(failure);
             }
         });
+    }
+
+    private static void metadata(ServerSocket listener, String path, String type) throws IOException {
+        try (var client = listener.accept()) {
+            request(client, "HEAD " + path);
+            headers(client, type, true);
+        }
+    }
+
+    private static void prefixUntilClosed(ServerSocket listener, String path, String type, byte[] prefix) throws IOException {
+        try (var client = listener.accept()) {
+            var input = request(client, "GET " + path);
+            headers(client, type, false);
+            client.getOutputStream().write(prefix);
+            if (input.read() != -1) throw new AssertionError("Unexpected second request for " + path);
+        }
+    }
+
+    private static byte[] wavPrefix() throws IOException {
+        int sampleRate = 8_000;
+        byte[] samples = new byte[sampleRate * 16];
+        for (int i = 0; i < samples.length; i++) {
+            samples[i] = (byte) (128 + 32 * Math.sin(2 * Math.PI * 440 * i / sampleRate));
+        }
+        var format = new AudioFormat(sampleRate, 8, 1, false, false);
+        var out = new ByteArrayOutputStream();
+        try (var audio = new AudioInputStream(new ByteArrayInputStream(samples), format, samples.length)) {
+            AudioSystem.write(audio, AudioFileFormat.Type.WAVE, out);
+        }
+        // Keep the remaining PCM frames and socket open until the player ejects the disc.
+        return Arrays.copyOf(out.toByteArray(), 65_536);
     }
 
     private static void stallUntilClosed(ServerSocket listener, Runnable opened) throws IOException {

@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 /** Header-only validation before the server offers an engraved disc. */
 final class DiscUrlCheck {
     private static final Set<String> RECORD_TYPES = Set.of("audio/mpeg", "audio/mp3", "audio/ogg", "application/ogg",
-            "application/octet-stream", "application/binary");
+            "audio/wav", "audio/x-wav", "application/octet-stream", "application/binary");
     private static final ThreadPoolExecutor workers = new ThreadPoolExecutor(2, 4, 30, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(16), Thread.ofPlatform().daemon().name("Etched disc URL check ", 0).factory());
     private static final RadioHttpTransportImpl transport = new RadioHttpTransportImpl(Proxy.NO_PROXY,
