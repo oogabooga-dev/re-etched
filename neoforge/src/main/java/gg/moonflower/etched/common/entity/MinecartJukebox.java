@@ -5,10 +5,13 @@ import gg.moonflower.etched.common.item.LocalRecordPlayback;
 import gg.moonflower.etched.neoforge.Etched;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.stats.Stats;
+import net.minecraft.server.level.ServerLevel;
+import java.util.List;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -195,7 +198,13 @@ public class MinecartJukebox extends AbstractMinecart implements WorldlyContaine
     public void setItem(int index, ItemStack stack) {
         if (index == 0) {
             entityData.set(RECORD, stack.copyWithCount(1));
-            if (!level().isClientSide) level().broadcastEntityEvent(this, isEmpty() ? STOP : START);
+            if (level() instanceof ServerLevel server) {
+                // A start event can arrive before the entity tracker's next metadata update.
+                // Deliver its record on the same connection first, including on direct replacement.
+                var record = SynchedEntityData.DataValue.create(RECORD, getItem(0));
+                server.getChunkSource().broadcast(this, new ClientboundSetEntityDataPacket(getId(), List.of(record)));
+                server.broadcastEntityEvent(this, isEmpty() ? STOP : START);
+            }
         }
     }
 
