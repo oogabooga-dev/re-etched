@@ -2,7 +2,9 @@ package gg.moonflower.etched.smoke;
 
 import gg.moonflower.etched.common.item.AlbumCoverItem;
 import gg.moonflower.etched.common.item.BoomboxItem;
+import gg.moonflower.etched.mixin.client.GuiAccessor;
 import gg.moonflower.etched.neoforge.Etched;
+import net.minecraft.network.chat.Component;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -29,14 +31,18 @@ import net.neoforged.neoforge.client.event.sound.PlayStreamingSourceEvent;
 public final class BoomboxPlaybackSmoke {
     private static final String CAT = "minecraft:music_disc.cat";
     private static final String THIRTEEN = "minecraft:music_disc.13";
+    private static final String MP3 = "etched:record_stream";
     private static final List<String> expected = List.of(CAT, THIRTEEN, TableWorldSmoke.INTRO, TableWorldSmoke.OUTRO,
-            TableWorldSmoke.INTRO, CAT, CAT, CAT, CAT);
+            TableWorldSmoke.INTRO, CAT, CAT, CAT, CAT, MP3, MP3, MP3, MP3, MP3);
     private static final List<SoundInstance> starts = new CopyOnWriteArrayList<>();
-    private enum Step { PREPARE, HAND, MOVED, OFF_HAND, ALBUM_LOOP, REPLACED, BAG, DROP, MOVING_DROP, PICKUP, PAUSED, EXIT }
+    private enum Step { PREPARE, HAND, MOVED, OFF_HAND, ALBUM_LOOP, REPLACED, BAG, DROP, MOVING_DROP, PICKUP, PAUSED, RESUMED, REMOTE_PENDING, CANCELLED,
+        FAILED, RETRY_PAUSED, FINITE, REMOTE_OFF_HAND, REMOTE_MOVED }
     private static Step step = Step.PREPARE;
     private static CompletableFuture<Void> pending;
     private static volatile boolean observing;
     private static int ticks;
+    // The following starts correspond to carrying, dropping, picking up, then resuming this disc.
+    private static int carriedStart = 5;
     private static int dropId;
     private static UUID dropUuid;
     private static double movedX;
@@ -49,6 +55,7 @@ public final class BoomboxPlaybackSmoke {
     }
 
     static boolean tick(Minecraft game) {
+        Mp3DiscFixture.checkRequests();
         if (++ticks > 400) throw new AssertionError("Boombox playback timed out at " + step + " with " + starts);
         if (pending != null) {
             if (!pending.isDone()) return false;
@@ -77,12 +84,7 @@ public final class BoomboxPlaybackSmoke {
             case HAND -> {
                 if (!at(game, 0, game.player)) return false;
                 BoomboxPoseSmoke.check(game, InteractionHand.MAIN_HAND);
-                mutate(game, owner -> {
-                    var pos = owner.blockPosition().east(3);
-                    owner.serverLevel().setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
-                    movedX = pos.getX() + 0.5;
-                    owner.teleportTo(owner.serverLevel(), movedX, pos.getY(), pos.getZ() + 0.5, 0, 0);
-                });
+                movePlayer(game);
                 step = Step.MOVED;
             }
             case MOVED -> {
@@ -108,7 +110,7 @@ public final class BoomboxPlaybackSmoke {
                 step = Step.REPLACED;
             }
             case REPLACED -> {
-                if (!at(game, 5, game.player)) return false;
+                if (!at(game, carriedStart, game.player)) return false;
                 mutate(game, owner -> {
                     var inv = owner.getInventory();
                     inv.setItem(30, inv.removeItemNoUpdate(inv.selected));
@@ -116,7 +118,7 @@ public final class BoomboxPlaybackSmoke {
                 step = Step.BAG;
             }
             case BAG -> {
-                if (!game.player.getMainHandItem().isEmpty() || ticks < 25 || !at(game, 5, game.player)) return false;
+                if (!game.player.getMainHandItem().isEmpty() || ticks < 25 || !at(game, carriedStart, game.player)) return false;
                 BoomboxPoseSmoke.check(game, null);
                 mutate(game, owner -> {
                     var item = owner.drop(owner.getInventory().removeItemNoUpdate(30), false);
@@ -132,7 +134,7 @@ public final class BoomboxPlaybackSmoke {
             }
             case DROP -> {
                 var item = game.level.getEntity(dropId);
-                if (!at(game, 6, item) || game.getSoundManager().isActive(starts.get(5))) return false;
+                if (!at(game, carriedStart + 1, item) || game.getSoundManager().isActive(starts.get(carriedStart))) return false;
                 mutate(game, owner -> {
                     var dropped = dropped(owner);
                     movedX = dropped.getX() + 3;
@@ -142,7 +144,7 @@ public final class BoomboxPlaybackSmoke {
             }
             case MOVING_DROP -> {
                 var item = game.level.getEntity(dropId);
-                if (item == null || Math.abs(item.getX() - movedX) > 0.02 || !at(game, 6, item)) return false;
+                if (item == null || Math.abs(item.getX() - movedX) > 0.02 || !at(game, carriedStart + 1, item)) return false;
                 mutate(game, owner -> {
                     var dropped = dropped(owner);
                     dropped.setNoPickUpDelay();
@@ -152,10 +154,11 @@ public final class BoomboxPlaybackSmoke {
                 step = Step.PICKUP;
             }
             case PICKUP -> {
-                if (!at(game, 7, game.player) || game.level.getEntity(dropId) != null || game.getSoundManager().isActive(starts.get(6))) return false;
+                if (!at(game, carriedStart + 2, game.player) || game.level.getEntity(dropId) != null || game.getSoundManager().isActive(starts.get(carriedStart + 1))) return false;
                 mutate(game, owner -> {
                     var inv = owner.getInventory();
-                    int slot = inv.findSlotMatchingItem(box(Items.MUSIC_DISC_CAT.getDefaultInstance()));
+                    var record = carriedStart == 5 ? Items.MUSIC_DISC_CAT.getDefaultInstance() : remoteDisc(owner);
+                    int slot = inv.findSlotMatchingItem(box(record));
                     if (slot < 0) throw new AssertionError("Picked-up boombox missing");
                     owner.setItemInHand(InteractionHand.MAIN_HAND, inv.removeItemNoUpdate(slot));
                     toggleMain(owner);
@@ -167,10 +170,15 @@ public final class BoomboxPlaybackSmoke {
                         || starts.stream().anyMatch(game.getSoundManager()::isActive)) return false;
                 BoomboxPoseSmoke.check(game, null);
                 mutate(game, BoomboxPlaybackSmoke::toggleMain);
-                step = Step.EXIT;
+                step = Step.RESUMED;
             }
-            case EXIT -> {
-                if (!at(game, 8, game.player)) return false;
+            case RESUMED -> {
+                if (!at(game, carriedStart + 3, game.player)) return false;
+                if (carriedStart == 5) {
+                    mutate(game, owner -> owner.setItemInHand(InteractionHand.MAIN_HAND, box(remoteDisc(owner))));
+                    step = Step.REMOTE_PENDING;
+                    break;
+                }
                 observing = false;
                 game.level.disconnect();
                 game.disconnect();
@@ -179,9 +187,70 @@ public final class BoomboxPlaybackSmoke {
                 }
                 return true;
             }
+            case REMOTE_PENDING -> {
+                if (!Mp3DiscFixture.boomboxPending) return false;
+                mutate(game, BoomboxPlaybackSmoke::toggleMain);
+                step = Step.CANCELLED;
+            }
+            case CANCELLED -> {
+                if (!Mp3DiscFixture.boomboxPendingClosed || !BoomboxItem.isPaused(game.player.getMainHandItem())) return false;
+                mutate(game, BoomboxPlaybackSmoke::toggleMain);
+                step = Step.FAILED;
+            }
+            case FAILED -> {
+                var record = BoomboxItem.getRecord(game.player.getMainHandItem());
+                var track = Etched.ETCHED_MUSIC_DISC.get().singleRemoteTrack(record).orElseThrow();
+                var error = Component.translatable("record.etched.downloadFail", track.getDisplayName());
+                if (ticks < 25 || !error.equals(((GuiAccessor) game.gui).getOverlayMessageString())) return false;
+                if (starts.size() != 9) throw new AssertionError("A failed or cancelled MP3 started playing");
+                mutate(game, BoomboxPlaybackSmoke::toggleMain);
+                step = Step.RETRY_PAUSED;
+            }
+            case RETRY_PAUSED -> {
+                if (!BoomboxItem.isPaused(game.player.getMainHandItem())) return false;
+                mutate(game, BoomboxPlaybackSmoke::toggleMain);
+                step = Step.FINITE;
+            }
+            case FINITE -> {
+                // Both starts are from the same boombox: only normal end-of-track may reopen the URL.
+                if (!at(game, 10, game.player)) return false;
+                carriedStart = 10;
+                mutate(game, owner -> {
+                    var inv = owner.getInventory();
+                    owner.setItemInHand(InteractionHand.OFF_HAND, inv.removeItemNoUpdate(inv.selected));
+                });
+                step = Step.REMOTE_OFF_HAND;
+            }
+            case REMOTE_OFF_HAND -> {
+                if (!game.player.getMainHandItem().isEmpty() || !at(game, carriedStart, game.player)) return false;
+                BoomboxPoseSmoke.check(game, InteractionHand.OFF_HAND);
+                movePlayer(game);
+                step = Step.REMOTE_MOVED;
+            }
+            case REMOTE_MOVED -> {
+                if (Math.abs(game.player.getX() - movedX) > 0.01 || !at(game, carriedStart, game.player)) return false;
+                mutate(game, owner -> {
+                    owner.getInventory().setItem(30, owner.getOffhandItem());
+                    owner.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                });
+                step = Step.BAG;
+            }
         }
         ticks = 0;
         return false;
+    }
+
+    private static ItemStack remoteDisc(ServerPlayer owner) {
+        return TableWorldSmoke.barrel(owner.serverLevel()).getItem(TableWorldSmoke.REMOTE_SLOT).copy();
+    }
+
+    private static void movePlayer(Minecraft game) {
+        mutate(game, owner -> {
+            var pos = owner.blockPosition().east(3);
+            owner.serverLevel().setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+            movedX = pos.getX() + 0.5;
+            owner.teleportTo(owner.serverLevel(), movedX, pos.getY(), pos.getZ() + 0.5, 0, 0);
+        });
     }
 
     private static boolean at(Minecraft game, int index, Entity entity) {

@@ -106,7 +106,7 @@ public final class JukeboxClientSmoke {
             }
             case PLAYING -> {
                 if (sample == Sample.REMOTE_PENDING) {
-                    Mp3DiscFixture.finished();
+                    Mp3DiscFixture.jukeboxFinished();
                     if (!Mp3DiscFixture.pendingOpen || !game.level.getBlockState(POS).getValue(JukeboxBlock.HAS_RECORD)) return false;
                     step = Step.EJECT;
                     return false;
@@ -140,7 +140,7 @@ public final class JukeboxClientSmoke {
             }
             case STOPPED -> {
                 if (sample == Sample.REMOTE_PENDING || sample == Sample.REMOTE_PLAY) {
-                    boolean finished = Mp3DiscFixture.finished();
+                    boolean finished = Mp3DiscFixture.jukeboxFinished();
                     if (!Mp3DiscFixture.pendingClosed || sample == Sample.REMOTE_PLAY && !finished) return false;
                 }
                 if (game.level.getBlockState(POS).getValue(JukeboxBlock.HAS_RECORD) || starts.stream().anyMatch(game.getSoundManager()::isActive)) return false;

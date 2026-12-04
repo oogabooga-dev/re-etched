@@ -23,7 +23,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 @EventBusSubscriber(modid = "etched_smoke", value = Dist.CLIENT)
 public final class TableClientSmoke {
-    private enum Step { RADIO, PROVIDERS, OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, REMOTE_INPUT, REMOTE_REJECT, REMOTE_TAKE, REMOTE_INVENTORY, REMOTE_SAVE, COVER, JUKEBOX, ALBUM_PLAYBACK, ALBUM_CONTROLS, ALBUM_JUKEBOX, BOOMBOX, BOOMBOX_PLAYBACK, DONE }
+    private enum Step { RADIO, PROVIDERS, OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, REMOTE_INPUT, REMOTE_REJECT, REMOTE_TAKE, REMOTE_INVENTORY, REMOTE_SAVE, COVER, JUKEBOX, ALBUM_PLAYBACK, ALBUM_CONTROLS, ALBUM_JUKEBOX, BOOMBOX, BOOMBOX_PLAYBACK, DISCONNECTED, DONE }
     private static Step step = Step.RADIO;
     private static int ticks;
     private static Step lastStep;
@@ -38,6 +38,13 @@ public final class TableClientSmoke {
             lastStep = step;
         }
         if (++ticks > 4800) throw new AssertionError("Timed out at table step " + step + ", screen " + game.screen);
+        if (step == Step.DISCONNECTED) {
+            if (!Mp3DiscFixture.checkRequests()) return;
+            InstalledJarSmoke.pass("radio block models, item icon and station synchronization passed; tuned and reopened two radios, applied Play and Stop under redstone, ignored stale and invalid commands; confirmed, selected, removed and cleared recent stations; played direct MP3 and Ogg/Vorbis and followed M3U and PLS fallback stations, displayed two ICY track titles and the radio fallback on one playing channel, completed a Bandcamp track and two-track album in order, played a SoundCloud set from MP3 through segmented AAC, stayed responsive on stalled sockets, closed each connection on redstone and Stop; both dominant arms, playing and paused boombox transforms, attack swing and inventory pose passed; boombox followed the player and dropped item, switched hands, looped an inventory album, stopped on pause, pickup and world exit; carried and dropped the etched MP3 boombox, cancelled a pending request, reported a failed download and repeated a finite track; opened and reopened the boombox menu, moved a cover manually and by shift-click and saved one playable from a stack; boombox icon and held models, synchronized pause and contained records in tooltip; base model on persisted grindstone result; etched local and HTTP MP3 discs, cancelled pending and playing downloads on ejection; opened, filled, reopened and emptied a slot in the album menu; played and ejected table recording, pack-only sound and vanilla Cat through positional OpenAL channels; album advanced in order, stopped at the end and cancelled on ejection; enabled hopper retained the waiting album until the jukebox was free, then played both tracks; standalone multi-track discs skipped the header, finished in order and cancelled remaining tracks on ejection; moved records and a filled cover through the album jukebox screen and reopened its nine synchronized slots; album jukebox played on chunk load, looped across sparse slots and a cover, reset on redstone, stopped on empty and on block removal; Last/Next buttons, slot highlight, track tooltip and viewer selection passed");
+            step = Step.DONE;
+            game.stop();
+            return;
+        }
         var player = game.player;
         if (player == null || game.level == null || game.gameMode == null || game.getOverlay() != null) return;
         if (step == Step.RADIO) {
@@ -73,11 +80,7 @@ public final class TableClientSmoke {
             return;
         }
         if (step == Step.BOOMBOX_PLAYBACK) {
-            if (BoomboxPlaybackSmoke.tick(game)) {
-                InstalledJarSmoke.pass("radio block models, item icon and station synchronization passed; tuned and reopened two radios, applied Play and Stop under redstone, ignored stale and invalid commands; confirmed, selected, removed and cleared recent stations; played direct MP3 and Ogg/Vorbis and followed M3U and PLS fallback stations, displayed two ICY track titles and the radio fallback on one playing channel, completed a Bandcamp track and two-track album in order, played a SoundCloud set from MP3 through segmented AAC, stayed responsive on stalled sockets, closed each connection on redstone and Stop; both dominant arms, playing and paused boombox transforms, attack swing and inventory pose passed; boombox followed the player and dropped item, switched hands, looped an inventory album, stopped on pause, pickup and world exit; opened and reopened the boombox menu, moved a cover manually and by shift-click and saved one playable from a stack; boombox icon and held models, synchronized pause and contained records in tooltip; base model on persisted grindstone result; etched local and HTTP MP3 discs, cancelled pending and playing downloads on ejection; opened, filled, reopened and emptied a slot in the album menu; played and ejected table recording, pack-only sound and vanilla Cat through positional OpenAL channels; album advanced in order, stopped at the end and cancelled on ejection; enabled hopper retained the waiting album until the jukebox was free, then played both tracks; standalone multi-track discs skipped the header, finished in order and cancelled remaining tracks on ejection; moved records and a filled cover through the album jukebox screen and reopened its nine synchronized slots; album jukebox played on chunk load, looped across sparse slots and a cover, reset on redstone, stopped on empty and on block removal; Last/Next buttons, slot highlight, track tooltip and viewer selection passed");
-                step = Step.DONE;
-                game.stop();
-            }
+            if (BoomboxPlaybackSmoke.tick(game)) step = Step.DISCONNECTED;
             return;
         }
         if (step == Step.OPEN) {
@@ -156,7 +159,7 @@ public final class TableClientSmoke {
                 step = Step.REMOTE_REJECT;
             }
             case REMOTE_REJECT -> {
-                Mp3DiscFixture.finished();
+                Mp3DiscFixture.jukeboxFinished();
                 var error = Component.translatable("screen.etched.etching_table.error.invalid_url");
                 if (!Mp3DiscFixture.rejectedPageSent || !error.equals(((GuiAccessor) game.gui).getOverlayMessageString())) return;
                 if (menu.getSlot(2).hasItem()) throw new AssertionError("HTML became a playable record");
@@ -164,7 +167,7 @@ public final class TableClientSmoke {
                 step = Step.REMOTE_TAKE;
             }
             case REMOTE_TAKE -> {
-                Mp3DiscFixture.finished();
+                Mp3DiscFixture.jukeboxFinished();
                 var result = menu.getSlot(2).getItem();
                 if (!Etched.ETCHED_MUSIC_DISC.get().singleRemoteTrack(result)
                         .map(track -> track.url().equals(Mp3DiscFixture.base + Mp3DiscFixture.PATH)).orElse(false)) return;

@@ -17,6 +17,9 @@ final class Mp3DiscFixture {
     static volatile boolean rejectedPageSent;
     static volatile boolean pendingOpen;
     static volatile boolean pendingClosed;
+    private static volatile boolean jukeboxFinished;
+    static volatile boolean boomboxPending;
+    static volatile boolean boomboxPendingClosed;
     private static CompletableFuture<Void> requests;
     static String base;
 
@@ -43,17 +46,47 @@ final class Mp3DiscFixture {
                     if (input.read() != -1) throw new AssertionError("Unexpected second request");
                 }
                 pendingClosed = true;
-                try (var playing = listener.accept(); var mp3 = Objects.requireNonNull(
-                        Mp3DiscFixture.class.getResourceAsStream("/audio/stereo-long.mp3"))) {
-                    var input = request(playing, "GET " + PATH);
-                    headers(playing, "audio/mpeg", false);
-                    playing.getOutputStream().write(mp3.readNBytes(65_536));
-                    if (input.read() != -1) throw new AssertionError("MP3 connection was reused");
+                playUntilClosed(listener);
+                jukeboxFinished = true;
+
+                try (var pending = listener.accept()) {
+                    var input = request(pending, "GET " + PATH);
+                    headers(pending, "audio/mpeg", false);
+                    pending.getOutputStream().write(new byte[]{'I', 'D', '3'});
+                    boomboxPending = true;
+                    if (input.read() != -1) throw new AssertionError("Boombox connection was reused");
                 }
+                boomboxPendingClosed = true;
+                try (var failed = listener.accept()) {
+                    request(failed, "GET " + PATH);
+                    failed.getOutputStream().write("HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\n\r\n"
+                            .getBytes(StandardCharsets.US_ASCII));
+                }
+                // A finite track should repeat once, then stay on the same connection across hands and inventory.
+                try (var finite = listener.accept(); var mp3 = Objects.requireNonNull(
+                        Mp3DiscFixture.class.getResourceAsStream("/audio/mono.mp3"))) {
+                    request(finite, "GET " + PATH);
+                    headers(finite, "audio/mpeg", false);
+                    mp3.transferTo(finite.getOutputStream());
+                }
+                playUntilClosed(listener); // Carried until dropped.
+                playUntilClosed(listener); // Dropped until picked up.
+                playUntilClosed(listener); // Picked up until paused.
+                playUntilClosed(listener); // Resumed until world exit.
             } catch (IOException failure) {
                 throw new UncheckedIOException(failure);
             }
         });
+    }
+
+    private static void playUntilClosed(ServerSocket listener) throws IOException {
+        try (var client = listener.accept(); var mp3 = Objects.requireNonNull(
+                Mp3DiscFixture.class.getResourceAsStream("/audio/stereo-long.mp3"))) {
+            var input = request(client, "GET " + PATH);
+            headers(client, "audio/mpeg", false);
+            client.getOutputStream().write(mp3.readNBytes(65_536));
+            if (input.read() != -1) throw new AssertionError("MP3 connection was reused");
+        }
     }
 
     private static BufferedReader request(Socket client, String expected) throws IOException {
@@ -74,7 +107,12 @@ final class Mp3DiscFixture {
                 + "Connection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
     }
 
-    static boolean finished() {
+    static boolean jukeboxFinished() {
+        checkRequests();
+        return jukeboxFinished;
+    }
+
+    static boolean checkRequests() {
         if (requests.isCompletedExceptionally()) requests.join();
         return requests.isDone();
     }
