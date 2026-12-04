@@ -21,8 +21,9 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 
 final class MinecartWorldSmoke {
     static void run(ServerLevel level) {
-        var pos = new BlockPos(25, 100, 2);
-        level.getChunkAt(pos);
+        // Entity queries need a tracked chunk. On a fresh seed (25, 2) can be far from spawn.
+        var spawn = level.getSharedSpawnPos();
+        var pos = new BlockPos(spawn.getX(), level.getMaxBuildHeight() - 8, spawn.getZ());
         level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(pos, Blocks.RAIL.defaultBlockState());
         var player = FakePlayerFactory.getMinecraft(level);
