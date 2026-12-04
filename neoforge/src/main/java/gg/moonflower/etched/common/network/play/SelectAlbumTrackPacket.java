@@ -37,8 +37,8 @@ public record SelectAlbumTrackPacket(int containerId, int slot, int track, Resou
         if (!(level.getBlockEntity(menu.pos()) instanceof AlbumJukeboxBlockEntity box)
                 || box.getBlockState().getValue(AlbumJukeboxBlock.POWERED)
                 || slot < 0 || slot >= box.getContainerSize() || track < 0) return;
-        var target = LocalRecordPlayback.albumSongs(box.getItem(slot), level.registryAccess()).skip(track).findFirst();
-        if (target.isEmpty() || !target.get().soundEvent().value().getLocation().equals(sound)) return;
+        var target = LocalRecordPlayback.tracksInSlot(box.getItem(slot), level.registryAccess()).skip(track).findFirst();
+        if (target.isEmpty() || !target.get().selectionId().equals(sound)) return;
 
         // Each viewer has their own container id. The sender already made the change locally.
         for (var viewer : level.getChunkSource().chunkMap.getPlayers(new ChunkPos(menu.pos()), false)) {

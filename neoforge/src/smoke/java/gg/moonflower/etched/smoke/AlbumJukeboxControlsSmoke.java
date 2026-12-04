@@ -4,6 +4,7 @@ import gg.moonflower.etched.client.screen.AlbumJukeboxScreen;
 import gg.moonflower.etched.common.block.AlbumJukeboxBlock;
 import gg.moonflower.etched.common.blockentity.AlbumJukeboxBlockEntity;
 import gg.moonflower.etched.common.item.EtchedMusicDiscItem;
+import gg.moonflower.etched.common.item.LocalRecordPlayback;
 import gg.moonflower.etched.common.menu.AlbumJukeboxMenu;
 import gg.moonflower.etched.common.network.play.SelectAlbumTrackPacket;
 import gg.moonflower.etched.neoforge.Etched;
@@ -36,20 +37,23 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 public final class AlbumJukeboxControlsSmoke {
     private static final BlockPos POS = AlbumJukeboxWorldSmoke.POS.north(3);
     private record Expected(String sound, int slot, String tooltipEnd, String action) {}
+    private static final String MP3 = "etched:record_stream";
     private static final String CAT = "minecraft:music_disc.cat";
     private static final String THIRTEEN = "minecraft:music_disc.13";
     private static final String BLOCKS = "minecraft:music_disc.blocks";
     private static final List<Expected> sequence = List.of(
             new Expected(CAT, 1, "First (1/2)", "Next"),
             new Expected(THIRTEEN, 1, "Second (2/2)", "Next"),
+            new Expected(MP3, 2, null, "finish"),
             new Expected(BLOCKS, 6, "blocks (1/1)", "Next"),
             new Expected(CAT, 1, "First (1/2)", "Last"),
-            new Expected(BLOCKS, 6, "blocks (1/1)", "Last"),
+            new Expected(BLOCKS, 6, "blocks (1/1)", "pendingLast"),
             new Expected(THIRTEEN, 1, "Second (2/2)", "Last"),
             new Expected(CAT, 1, "First (1/2)", "relay"),
-            new Expected(THIRTEEN, 1, "Second (2/2)", "power"));
+            new Expected(THIRTEEN, 1, "Second (2/2)", "remoteRelay"),
+            new Expected(MP3, 2, "Название A (1/1)", "power"));
     private static final List<SoundInstance> starts = new CopyOnWriteArrayList<>();
-    private enum Step { PLACE, OPEN, PLAY, CHECK_IGNORED, POWERED, CLOSE, FINISH }
+    private enum Step { PLACE, OPEN, PLAY, SKIP_PENDING, CHECK_IGNORED, CHECK_REMOTE_RELAY, POWERED, UNPOWER, RESUMED, FINISH }
     private static Step step = Step.PLACE;
     private static int index;
     private static int ticks;
@@ -63,6 +67,7 @@ public final class AlbumJukeboxControlsSmoke {
     }
 
     static boolean tick(Minecraft game) {
+        Mp3DiscFixture.checkRequests();
         if (++ticks > 400) throw new AssertionError("Album controls timeout at " + step + ", selection " + index + ", starts " + starts);
         if (pending != null) {
             if (!pending.isDone()) return false;
@@ -85,8 +90,13 @@ public final class AlbumJukeboxControlsSmoke {
                 if (!(game.screen instanceof AlbumJukeboxScreen screen) || !screen.getMenu().getSlot(6).hasItem()
                         || starts.size() <= index) return false;
                 var entry = sequence.get(index);
-                if (starts.size() != index + 1 || !starts.get(index).getLocation().toString().equals(entry.sound())
+                if (!starts.get(index).getLocation().toString().equals(entry.sound())
                         || !screen.getMenu().pos().equals(POS)) throw new AssertionError("Wrong selection at " + index + ": " + starts);
+                if (entry.action().equals("finish")) {
+                    index++;
+                    return false; // The short MP3 must advance to the next slot without a click.
+                }
+                if (starts.size() != index + 1) throw new AssertionError("Unexpected extra sound at " + index);
                 if (starts.stream().filter(game.getSoundManager()::isActive).count() != 1) return false;
                 checkDisplay(game, screen, entry.slot(), entry.slot(), entry.tooltipEnd());
                 checkDisplay(game, screen, entry.slot(), entry.slot() == 1 ? 6 : 1, null);
@@ -95,6 +105,14 @@ public final class AlbumJukeboxControlsSmoke {
                         pending = server.submit(() -> relayFromViewer(server.overworld(), false));
                         step = Step.CHECK_IGNORED;
                     }
+                    case "pendingLast" -> {
+                        click(screen, "Last");
+                        step = Step.SKIP_PENDING;
+                    }
+                    case "remoteRelay" -> {
+                        pending = server.submit(() -> relayRemote(server.overworld(), false));
+                        step = Step.CHECK_REMOTE_RELAY;
+                    }
                     case "power" -> {
                         pending = server.submit(() -> server.overworld().setBlockAndUpdate(POS.east(), Blocks.REDSTONE_BLOCK.defaultBlockState()));
                         step = Step.POWERED;
@@ -102,6 +120,19 @@ public final class AlbumJukeboxControlsSmoke {
                     default -> click(screen, entry.action());
                 }
                 index++;
+            }
+            case SKIP_PENDING -> {
+                if (!Mp3DiscFixture.albumPending) return false;
+                var screen = (AlbumJukeboxScreen) game.screen;
+                checkDisplay(game, screen, 2, 2, "Название A (1/1)");
+                click(screen, "Last");
+                step = Step.PLAY;
+            }
+            case CHECK_REMOTE_RELAY -> {
+                if (ticks < 25 || !Mp3DiscFixture.albumPendingClosed) return false;
+                if (starts.size() != index) throw new AssertionError("A stale URL selected the replacement track");
+                pending = server.submit(() -> relayRemote(server.overworld(), true));
+                step = Step.PLAY;
             }
             case CHECK_IGNORED -> {
                 if (ticks < 25) return false;
@@ -115,11 +146,20 @@ public final class AlbumJukeboxControlsSmoke {
                 var screen = (AlbumJukeboxScreen) game.screen;
                 checkDisplay(game, screen, -1, 1, null);
                 click(screen, "Next");
-                step = Step.CLOSE;
+                step = Step.UNPOWER;
             }
-            case CLOSE -> {
+            case UNPOWER -> {
                 if (ticks < 25) return false;
                 if (starts.size() != sequence.size()) throw new AssertionError("Powered jukebox restarted");
+                if (!Mp3DiscFixture.albumPlayingClosed) return false;
+                pending = server.submit(() -> server.overworld().removeBlock(POS.east(), false));
+                step = Step.RESUMED;
+            }
+            case RESUMED -> {
+                if (starts.size() <= index) return false;
+                if (starts.size() != index + 1 || !starts.get(index).getLocation().toString().equals(CAT)) {
+                    throw new AssertionError("Removing redstone did not restart from the first slot: " + starts);
+                }
                 game.player.closeContainer();
                 pending = server.submit(() -> {
                     var level = server.overworld();
@@ -147,9 +187,30 @@ public final class AlbumJukeboxControlsSmoke {
         EtchedMusicDiscItem.setMusic(disc, header, header.withUrl("etched_smoke:missing_sound"),
                 header.withUrl(CAT).withTitle("First"), header.withUrl(THIRTEEN).withTitle("Second"));
         box.setItem(1, disc);
+        box.setItem(2, TableWorldSmoke.barrel(level).getItem(TableWorldSmoke.REMOTE_SLOT).copy());
         box.setItem(6, Items.MUSIC_DISC_BLOCKS.getDefaultInstance());
         owner.teleportTo(level, POS.getX() + 0.5, POS.getY(), POS.getZ() + 1.5, 180, 0);
         owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+    }
+
+    private static void relayRemote(ServerLevel level, boolean valid) {
+        var viewer = FakePlayerFactory.getMinecraft(level);
+        var oldMenu = viewer.containerMenu;
+        var box = (AlbumJukeboxBlockEntity) level.getBlockEntity(POS);
+        viewer.setPos(POS.getCenter());
+        try {
+            viewer.containerMenu = new AlbumJukeboxMenu(73, viewer.getInventory(), box);
+            var disc = box.getItem(2).copy();
+            if (!valid) {
+                var old = Etched.ETCHED_MUSIC_DISC.get().singleRemoteTrack(disc).orElseThrow();
+                EtchedMusicDiscItem.setMusic(disc, old.withUrl(old.url() + "-old"));
+            }
+            var selection = LocalRecordPlayback.tracksInSlot(disc, level.registryAccess()).findFirst().orElseThrow();
+            new SelectAlbumTrackPacket(73, 2, 0, selection.selectionId()).apply(viewer);
+        } finally {
+            viewer.containerMenu.removed(viewer);
+            viewer.containerMenu = oldMenu;
+        }
     }
 
     private static void relayFromViewer(ServerLevel level, boolean valid) {

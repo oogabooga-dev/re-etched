@@ -1,7 +1,9 @@
 package gg.moonflower.etched.common.item;
 
+import com.google.common.hash.Hashing;
 import gg.moonflower.etched.api.record.TrackData;
 import gg.moonflower.etched.neoforge.Etched;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.stream.Stream;
 import net.minecraft.core.Holder;
@@ -58,6 +60,13 @@ public final class LocalRecordPlayback {
     }
 
     public record AlbumTrack(JukeboxSong song, Optional<String> remoteUrl) {
+        public ResourceLocation selectionId() {
+            if (remoteUrl.isEmpty()) return song.soundEvent().value().getLocation();
+            // The selection packet carries a resource ID. Distinguish URLs even when the slot and index are reused.
+            var hash = Hashing.sha256().hashString(remoteUrl.get(), StandardCharsets.UTF_8);
+            return ResourceLocation.fromNamespaceAndPath("etched", "remote_record/" + hash);
+        }
+
         public static AlbumTrack local(JukeboxSong song) {
             return new AlbumTrack(song, Optional.empty());
         }
@@ -65,6 +74,10 @@ public final class LocalRecordPlayback {
 
     public static Stream<AlbumTrack> albumTracks(ItemStack stack, HolderLookup.Provider lookup) {
         if (!(stack.getItem() instanceof AlbumCoverItem)) return localSongs(stack, lookup).map(AlbumTrack::local);
+        return tracksInSlot(stack, lookup);
+    }
+
+    public static Stream<AlbumTrack> tracksInSlot(ItemStack stack, HolderLookup.Provider lookup) {
         return records(stack).flatMap(record -> {
             if (record.has(DataComponents.JUKEBOX_PLAYABLE) || !(record.getItem() instanceof EtchedMusicDiscItem)) {
                 return localSongs(record, lookup).map(AlbumTrack::local);

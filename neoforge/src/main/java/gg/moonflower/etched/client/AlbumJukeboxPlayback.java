@@ -1,9 +1,16 @@
 package gg.moonflower.etched.client;
 
+import gg.moonflower.etched.client.radio.RadioCancellation;
+import gg.moonflower.etched.client.radio.RadioKey;
+import gg.moonflower.etched.client.radio.RecordStreamLoader;
+import gg.moonflower.etched.client.radio.sound.RadioSoundInstance;
+import gg.moonflower.etched.client.radio.stream.RadioAudioStream;
 import gg.moonflower.etched.common.block.AlbumJukeboxBlock;
 import gg.moonflower.etched.common.blockentity.AlbumJukeboxBlockEntity;
 import gg.moonflower.etched.common.item.LocalRecordPlayback;
+import gg.moonflower.etched.common.item.LocalRecordPlayback.AlbumTrack;
 import gg.moonflower.etched.common.menu.AlbumJukeboxMenu;
+import gg.moonflower.etched.neoforge.Etched;
 import gg.moonflower.etched.common.network.play.SelectAlbumTrackPacket;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,7 +26,6 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.JukeboxSong;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -31,14 +37,15 @@ public final class AlbumJukeboxPlayback {
     private static final Map<AlbumJukeboxBlockEntity, AlbumJukeboxPlayback> players = new HashMap<>();
 
     public record NowPlaying(int slot, int number, int total, Component title) {}
-    private record LocalTrack(int sourceIndex, JukeboxSong song) {}
+    private record SlotTrack(int sourceIndex, AlbumTrack entry) {}
 
     private final AlbumJukeboxBlockEntity box;
     private int slot;
     private int track;
     private ItemStack record = ItemStack.EMPTY;
-    private List<LocalTrack> songs = List.of();
+    private List<SlotTrack> songs = List.of();
     private SoundInstance current;
+    private RecordStreamLoader.Load load;
     private boolean inventoryChanged = true;
 
     private AlbumJukeboxPlayback(AlbumJukeboxBlockEntity box) {
@@ -66,21 +73,21 @@ public final class AlbumJukeboxPlayback {
     @Nullable
     public static NowPlaying nowPlaying(AlbumJukeboxMenu menu) {
         var player = forMenu(menu);
-        if (player == null || player.current == null || !ItemStack.matches(menu.getSlot(player.slot).getItem(), player.record)) return null;
-        return new NowPlaying(player.slot, player.track + 1, player.songs.size(), player.songs.get(player.track).song().description());
+        if (player == null || (player.current == null && player.load == null) || !ItemStack.matches(menu.getSlot(player.slot).getItem(), player.record)) return null;
+        return new NowPlaying(player.slot, player.track + 1, player.songs.size(), player.songs.get(player.track).entry().song().description());
     }
 
     public static void skip(AlbumJukeboxMenu menu, boolean forward) {
         var game = Minecraft.getInstance();
         var player = forMenu(menu);
-        if (player == null || game.player.isSpectator() || player.muted(game) || player.current == null
+        if (player == null || game.player.isSpectator() || player.muted(game) || player.songs.isEmpty()
                 || !ItemStack.matches(player.record, player.box.getItem(player.slot))
                 || !ItemStack.matches(player.record, menu.getSlot(player.slot).getItem())) return;
         player.advance(game, forward);
-        if (player.current != null) {
+        if (!player.songs.isEmpty()) {
             var selected = player.songs.get(player.track);
             PacketDistributor.sendToServer(new SelectAlbumTrackPacket(menu.containerId, player.slot, selected.sourceIndex(),
-                    selected.song().soundEvent().value().getLocation()));
+                    selected.entry().selectionId()));
         }
     }
 
@@ -90,10 +97,10 @@ public final class AlbumJukeboxPlayback {
                 || packet.containerId() != menu.containerId) return;
         var player = forMenu(menu);
         if (player == null || packet.slot() < 0 || packet.slot() >= player.box.getContainerSize() || player.muted(game)) return;
-        var songs = player.localSongs(game, packet.slot());
+        var songs = player.slotTracks(game, packet.slot());
         for (int i = 0; i < songs.size(); i++) {
-            var entry = songs.get(i);
-            if (entry.sourceIndex() == packet.track() && entry.song().soundEvent().value().getLocation().equals(packet.sound())) {
+            var candidate = songs.get(i);
+            if (candidate.sourceIndex() == packet.track() && candidate.entry().selectionId().equals(packet.sound())) {
                 player.start(game, packet.slot(), songs, i);
                 return;
             }
@@ -128,18 +135,46 @@ public final class AlbumJukeboxPlayback {
         }
         if (inventoryChanged) {
             inventoryChanged = false;
-            if (current == null || !ItemStack.matches(box.getItem(slot), record)) {
+            if (songs.isEmpty() || !ItemStack.matches(box.getItem(slot), record)) {
                 stop(game);
                 playFromSlot(game, slot, true);
                 return;
             }
         }
+        if (load != null && current == null) {
+            startReadyStream(game);
+            return;
+        }
         if (current == null) return;
         if (game.getSoundManager().isActive(current)) {
             notifyNearby(true);
-        } else {
+        } else if (load == null) {
             advance(game, true);
+        } else {
+            var end = load.stream().join().termination().toCompletableFuture().getNow(null);
+            if (end != null && end.state() == RadioAudioStream.TerminalState.EOF) advance(game, true);
+            else if (end != null && end.state() == RadioAudioStream.TerminalState.FAILED) downloadFailed(game);
+            else stopSound(game);
         }
+    }
+
+    private void startReadyStream(Minecraft game) {
+        var ready = load.stream();
+        if (!ready.isDone()) return;
+        if (ready.isCompletedExceptionally()) {
+            downloadFailed(game);
+            return;
+        }
+        var audio = ready.join();
+        if (!load.transfer(audio)) {
+            downloadFailed(game);
+            return;
+        }
+        var pos = box.getBlockPos();
+        boolean muffled = game.level.getBlockState(pos.above()).is(BlockTags.WOOL);
+        current = new RadioSoundInstance(LocalRecordPlayback.REMOTE_SOUND, new RadioKey(game.level.dimension(), pos),
+                0, audio, new RadioCancellation(), muffled ? 2 : 4, muffled ? 8 : 16, () -> {}, () -> {});
+        startSound(game);
     }
 
     private void advance(Minecraft game, boolean forward) {
@@ -153,15 +188,18 @@ public final class AlbumJukeboxPlayback {
         }
     }
 
-    private List<LocalTrack> localSongs(Minecraft game, int slot) {
+    private List<SlotTrack> slotTracks(Minecraft game, int slot) {
         var stack = box.getItem(slot);
         if (stack.isEmpty()) return List.of();
-        var songs = new ArrayList<LocalTrack>();
-        var candidates = LocalRecordPlayback.albumSongs(stack, game.level.registryAccess()).iterator();
+        var songs = new ArrayList<SlotTrack>();
+        var candidates = LocalRecordPlayback.tracksInSlot(stack, game.level.registryAccess()).iterator();
         for (int sourceIndex = 0; candidates.hasNext(); sourceIndex++) {
-            var song = candidates.next();
-            var sounds = game.getSoundManager().getSoundEvent(song.soundEvent().value().getLocation());
-            if (sounds != null && sounds.getWeight() > 0) songs.add(new LocalTrack(sourceIndex, song));
+            var entry = candidates.next();
+            if (entry.remoteUrl().isEmpty()) {
+                var sounds = game.getSoundManager().getSoundEvent(entry.song().soundEvent().value().getLocation());
+                if (sounds == null || sounds.getWeight() == 0) continue;
+            }
+            songs.add(new SlotTrack(sourceIndex, entry));
         }
         return songs;
     }
@@ -170,7 +208,7 @@ public final class AlbumJukeboxPlayback {
         int size = box.getContainerSize();
         for (int offset = 0; offset < size; offset++) {
             int candidate = Math.floorMod(firstSlot + (forward ? offset : -offset), size);
-            var available = localSongs(game, candidate);
+            var available = slotTracks(game, candidate);
             if (available.isEmpty()) continue;
             start(game, candidate, available, forward ? 0 : available.size() - 1);
             return;
@@ -179,7 +217,7 @@ public final class AlbumJukeboxPlayback {
         slot = 0;
     }
 
-    private void start(Minecraft game, int slot, List<LocalTrack> songs, int track) {
+    private void start(Minecraft game, int slot, List<SlotTrack> songs, int track) {
         this.slot = slot;
         this.songs = songs;
         this.track = track;
@@ -188,20 +226,29 @@ public final class AlbumJukeboxPlayback {
     }
 
     private void play(Minecraft game) {
-        if (current != null) game.getSoundManager().stop(current);
+        stopSound(game);
+        var entry = songs.get(track).entry();
+        if (entry.remoteUrl().isPresent()) {
+            load = RecordStreamLoader.getInstance().open(entry.remoteUrl().get(), Etched.FORCE_STEREO.get());
+            return;
+        }
         var pos = box.getBlockPos();
         var above = game.level.getBlockState(pos.above());
-        var song = songs.get(track).song();
-        current = new SimpleSoundInstance(song.soundEvent().value(), SoundSource.RECORDS,
+        current = new SimpleSoundInstance(entry.song().soundEvent().value(), SoundSource.RECORDS,
                 above.is(BlockTags.WOOL) ? 2F : 4F, 1F, SoundInstance.createUnseededRandom(), pos);
+        startSound(game);
+    }
+
+    private void startSound(Minecraft game) {
+        var pos = box.getBlockPos();
         game.getSoundManager().play(current);
         // A refused sound has no channel whose completion could advance the record.
         if (!game.getSoundManager().isActive(current)) {
             stop(game);
             return;
         }
-        if (above.isAir() && game.player != null && game.player.distanceToSqr(pos.getCenter()) <= 4096) {
-            game.gui.setNowPlaying(song.description());
+        if (game.level.getBlockState(pos.above()).isAir() && game.player != null && game.player.distanceToSqr(pos.getCenter()) <= 4096) {
+            game.gui.setNowPlaying(songs.get(track).entry().song().description());
         }
         notifyNearby(true);
     }
@@ -213,12 +260,27 @@ public final class AlbumJukeboxPlayback {
         }
     }
 
-    private void stop(Minecraft game) {
+    private void downloadFailed(Minecraft game) {
+        game.gui.setOverlayMessage(Component.translatable("record.etched.downloadFail", songs.get(track).entry().song().description()), true);
+        // Keep the slot selected so the listener can skip a broken track without retrying it every tick.
+        stopSound(game);
+    }
+
+    private void stopSound(Minecraft game) {
+        if (load != null) {
+            if (current instanceof RadioSoundInstance stream) stream.requestStop();
+            load.close();
+            load = null;
+        }
         if (current != null) {
             game.getSoundManager().stop(current);
             if (game.level != null && box.getLevel() == game.level) notifyNearby(false);
             current = null;
         }
+    }
+
+    private void stop(Minecraft game) {
+        stopSound(game);
         record = ItemStack.EMPTY;
         songs = List.of();
     }

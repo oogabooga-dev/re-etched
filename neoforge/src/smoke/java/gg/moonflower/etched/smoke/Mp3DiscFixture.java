@@ -22,6 +22,9 @@ final class Mp3DiscFixture {
     static volatile boolean coverPending;
     static volatile boolean coverPendingClosed;
     static volatile boolean coverPlayingClosed;
+    static volatile boolean albumPending;
+    static volatile boolean albumPendingClosed;
+    static volatile boolean albumPlayingClosed;
     static volatile boolean boomboxPending;
     static volatile boolean boomboxPendingClosed;
     private static CompletableFuture<Void> requests;
@@ -42,36 +45,24 @@ final class Mp3DiscFixture {
                     request(metadata, "HEAD " + PATH);
                     headers(metadata, "audio/mpeg; charset=binary", true);
                 }
-                try (var pending = listener.accept()) {
-                    var input = request(pending, "GET " + PATH);
-                    headers(pending, "audio/mpeg", false);
-                    pending.getOutputStream().write(new byte[]{'I','D','3'}); // Not enough bytes to identify the stream.
-                    pendingOpen = true;
-                    if (input.read() != -1) throw new AssertionError("Unexpected second request");
-                }
+                stallUntilClosed(listener, () -> pendingOpen = true);
                 pendingClosed = true;
                 playUntilClosed(listener);
                 jukeboxFinished = true;
 
                 playFinite(listener);
-                try (var pending = listener.accept()) {
-                    var input = request(pending, "GET " + PATH);
-                    headers(pending, "audio/mpeg", false);
-                    pending.getOutputStream().write(new byte[]{'I', 'D', '3'});
-                    coverPending = true;
-                    if (input.read() != -1) throw new AssertionError("Cover request was reused");
-                }
+                stallUntilClosed(listener, () -> coverPending = true);
                 coverPendingClosed = true;
                 playUntilClosed(listener);
                 coverPlayingClosed = true;
 
-                try (var pending = listener.accept()) {
-                    var input = request(pending, "GET " + PATH);
-                    headers(pending, "audio/mpeg", false);
-                    pending.getOutputStream().write(new byte[]{'I', 'D', '3'});
-                    boomboxPending = true;
-                    if (input.read() != -1) throw new AssertionError("Boombox connection was reused");
-                }
+                playFinite(listener);
+                stallUntilClosed(listener, () -> albumPending = true);
+                albumPendingClosed = true;
+                playUntilClosed(listener);
+                albumPlayingClosed = true;
+
+                stallUntilClosed(listener, () -> boomboxPending = true);
                 boomboxPendingClosed = true;
                 try (var failed = listener.accept()) {
                     request(failed, "GET " + PATH);
@@ -88,6 +79,16 @@ final class Mp3DiscFixture {
                 throw new UncheckedIOException(failure);
             }
         });
+    }
+
+    private static void stallUntilClosed(ServerSocket listener, Runnable opened) throws IOException {
+        try (var client = listener.accept()) {
+            var input = request(client, "GET " + PATH);
+            headers(client, "audio/mpeg", false);
+            client.getOutputStream().write(new byte[]{'I', 'D', '3'});
+            opened.run();
+            if (input.read() != -1) throw new AssertionError("Pending MP3 connection was reused");
+        }
     }
 
     private static void playFinite(ServerSocket listener) throws IOException {
