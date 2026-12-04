@@ -11,6 +11,26 @@ boombox, and album jukebox playback with bounded, cancellable online audio.
 Re-Etched has independent versioning beginning with `4.0.0`. The current project
 version is `4.3.1`.
 
+## Minecraft 1.21.1 on NeoForge
+
+This branch ports the gameplay of Re-Etched 4.3.1 to NeoForge 21.1.268. Use Java 21
+and create a world on 1.21.1. Install the same `re-etched-neoforge-1.21.1-4.3.1-dev.jar`
+in the client and dedicated server `mods` directories. Both audio decoders are
+included in that JAR.
+
+From the repository root, build and check the port with Java 21:
+
+```sh
+./gradlew -p neoforge test build runServerReopenSmoke
+```
+
+The game JAR is under `neoforge/build/libs/`. Branch CI also stores the JAR
+that passed its dedicated-server check as the `re-etched-neoforge-1.21.1` artifact.
+To check the installed JAR, its SHA-256, platform metadata and matching NeoForge
+changelog together, run `python3 neoforge/scripts/release_preview.py` (Python 3.11+)
+after the server check. The preview prints the proposed port tag locally.
+The Forge installation, migration and compatibility details below apply to 1.20.1.
+
 ## Development Lines
 
 The `4.x` branch is the maintenance and Etched 3.0.4 compatibility line. It
@@ -21,7 +41,7 @@ The `master` branch is used for current development, including the incompatible
 5.x architecture work. Release branches are cut from and merged back into their
 target line: `release/4.*` targets `4.x`, while `release/5.*` targets `master`.
 
-## Requirements
+## Forge 1.20.1 requirements
 
 | Component | Requirement |
 | --- | --- |
@@ -32,7 +52,7 @@ target line: `release/4.*` targets `4.x`, while `release/5.*` targets `master`.
 | Environment | Client and dedicated server |
 
 Forge releases other than the tested baseline should be considered unverified.
-Fabric and NeoForge are not supported. The production JAR embeds its MP3 and AAC
+The Forge distribution embeds its MP3 and AAC
 decoders, so no separate library mod is required.
 
 ## Installation And Migration
