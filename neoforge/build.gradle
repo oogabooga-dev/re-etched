@@ -17,7 +17,7 @@ for (name in ['RadioAudioStream', 'AbstractRadioAudioStream', 'RadioMp3AudioStre
               'RadioAacAudioStream', 'RadioMonoAudioStream', 'RadioWaveAudioStream', 'RadioStreamPipeline']) {
     sharedSources.include streamPackage + name + '.java'
 }
-sharedSources.include 'gg/moonflower/etched/common/item/PortalRadioItem.java'
+sharedSources.include 'gg/moonflower/etched/common/entity/WorkAtNoteBlock.java', 'gg/moonflower/etched/common/item/PortalRadioItem.java'
 sharedSources.include 'gg/moonflower/etched/api/sound/stream/MonoWrapper.java', 'gg/moonflower/etched/api/util/WaveDataReader.java'
 sharedSources.include 'gg/moonflower/etched/common/blockentity/RadioControlState.java',
         'gg/moonflower/etched/common/radio/RadioConfiguration.java',
@@ -150,6 +150,7 @@ processResources {
         for (pattern in ['flat', 'cross', 'eye', 'parallel', 'star']) {
             include "textures/item/${pattern}_label_top.png", "textures/item/${pattern}_label_bottom.png"
         }
+        include 'textures/entity/villager/profession/bard.png*', 'textures/entity/zombie_villager/profession/bard.png*'
         include 'models/item/jukebox_minecart.json', 'textures/item/jukebox_minecart.png'
         include 'models/item/boombox_in_hand.json', 'models/item/boombox_playing.json'
         include 'textures/item/boombox.png', 'textures/item/boombox_model.png', 'textures/gui/container/boombox.png'

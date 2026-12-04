@@ -184,6 +184,7 @@ public final class Etched {
         BLOCKS.register(bus);
         BLOCK_ENTITIES.register(bus);
         ENTITIES.register(bus);
+        Bard.register(bus);
         MENUS.register(bus);
         SOUNDS.register(bus);
         ITEMS.register(bus);
