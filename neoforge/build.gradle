@@ -150,6 +150,7 @@ processResources {
         for (pattern in ['flat', 'cross', 'eye', 'parallel', 'star']) {
             include "textures/item/${pattern}_label_top.png", "textures/item/${pattern}_label_bottom.png"
         }
+        include 'models/item/jukebox_minecart.json', 'textures/item/jukebox_minecart.png'
         include 'models/item/boombox_in_hand.json', 'models/item/boombox_playing.json'
         include 'textures/item/boombox.png', 'textures/item/boombox_model.png', 'textures/gui/container/boombox.png'
         include 'textures/item/gold_label.png'

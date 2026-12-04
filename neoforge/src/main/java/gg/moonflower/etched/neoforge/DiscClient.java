@@ -47,6 +47,12 @@ public final class DiscClient {
     }
 
     @SubscribeEvent
+    public static void registerEntityRenderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(Etched.JUKEBOX_CART_TYPE.get(), context ->
+                new net.minecraft.client.renderer.entity.MinecartRenderer<>(context, net.minecraft.client.model.geom.ModelLayers.MINECART));
+    }
+
+    @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(Etched.RADIO_MENU.get(), RadioScreen::new);
         event.register(Etched.ALBUM_JUKEBOX_MENU.get(), AlbumJukeboxScreen::new);

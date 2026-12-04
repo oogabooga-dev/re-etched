@@ -52,6 +52,7 @@ public final class InstalledJarSmoke {
             boolean reopen = Boolean.getBoolean("etched.smoke.reopen");
             DiscWorldSmoke.run(event.getServer().overworld(), reopen);
             TableWorldSmoke.craftAndPlace(event.getServer().overworld(), reopen);
+            if (!reopen) MinecartWorldSmoke.run(event.getServer().overworld());
             if (reopen) RadioWorldSmoke.reopen(event.getServer().overworld());
             else RadioWorldSmoke.craftAndPlace(event.getServer().overworld());
             if (reopen) AlbumJukeboxWorldSmoke.checkSaved(event.getServer().overworld());

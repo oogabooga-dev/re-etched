@@ -4,6 +4,10 @@ import gg.moonflower.etched.common.item.AlbumCoverItem;
 import gg.moonflower.etched.common.item.BlankMusicDiscItem;
 import gg.moonflower.etched.common.item.BoomboxItem;
 import gg.moonflower.etched.common.item.PortalRadioItem;
+import gg.moonflower.etched.common.entity.MinecartJukebox;
+import gg.moonflower.etched.common.item.MinecartJukeboxItem;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
@@ -83,6 +87,12 @@ public final class Etched {
             ITEMS.registerItem("portal_radio", properties -> new PortalRadioItem(RADIO.get(), properties));
     public static final Supplier<BlockEntityType<RadioBlockEntity>> RADIO_BE = BLOCK_ENTITIES.register("radio",
             () -> BlockEntityType.Builder.of(RadioBlockEntity::new, RADIO.get()).build(null));
+    private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, "etched");
+    public static final Supplier<EntityType<MinecartJukebox>> JUKEBOX_CART_TYPE = ENTITIES.register("jukebox_minecart", () ->
+            EntityType.Builder.<MinecartJukebox>of(MinecartJukebox::new, MobCategory.MISC)
+                    .sized(0.98F, 0.7F).clientTrackingRange(8).build("etched:jukebox_minecart"));
+    public static final DeferredItem<MinecartJukeboxItem> JUKEBOX_MINECART = ITEMS.registerItem("jukebox_minecart",
+            MinecartJukeboxItem::new, new Item.Properties().stacksTo(1));
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, "etched");
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, "etched");
     public static final DeferredBlock<EtchingTableBlock> ETCHING_TABLE = BLOCKS.register("etching_table", () ->
@@ -171,6 +181,7 @@ public final class Etched {
         COMPONENTS.register(bus);
         BLOCKS.register(bus);
         BLOCK_ENTITIES.register(bus);
+        ENTITIES.register(bus);
         MENUS.register(bus);
         SOUNDS.register(bus);
         ITEMS.register(bus);
@@ -221,6 +232,7 @@ public final class Etched {
             event.accept(ALBUM_JUKEBOX_ITEM.get());
             event.accept(RADIO_ITEM.get());
         }
+        if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) event.accept(JUKEBOX_MINECART.get());
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(BOOMBOX.get());
             event.accept(ALBUM_COVER.get());
