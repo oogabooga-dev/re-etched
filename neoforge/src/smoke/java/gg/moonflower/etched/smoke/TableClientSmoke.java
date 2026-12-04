@@ -170,7 +170,7 @@ public final class TableClientSmoke {
             }
             case REMOTE_INPUT -> {
                 if (!menu.getSlot(0).hasItem() || !menu.getSlot(1).hasItem() || !field(screen).isVisible()) return;
-                if (recording == Recording.BANDCAMP) {
+                if (recording == Recording.BANDCAMP || recording == Recording.BANDCAMP_ALBUM) {
                     field(screen).setValue(recording.url());
                     step = Step.REMOTE_TAKE;
                 } else if (recording != Recording.MP3) {
@@ -200,7 +200,7 @@ public final class TableClientSmoke {
             case REMOTE_TAKE -> {
                 DiscHttpFixture.jukeboxFinished();
                 var result = menu.getSlot(2).getItem();
-                if (!Etched.ETCHED_MUSIC_DISC.get().singleRemoteTrack(result)
+                if (!Etched.ETCHED_MUSIC_DISC.get().getAlbum(result)
                         .map(track -> track.url().equals(recording.url())).orElse(false)) return;
                 game.gameMode.handleInventoryMouseClick(menu.containerId, 2, 0, ClickType.QUICK_MOVE, player);
                 step = Step.REMOTE_INVENTORY;
@@ -212,7 +212,7 @@ public final class TableClientSmoke {
                 saved = server.submit(() -> {
                     var owner = server.getPlayerList().getPlayer(id);
                     TableWorldSmoke.storeResult(owner, recording);
-                    if (recording != Recording.BANDCAMP) {
+                    if (recording != Recording.BANDCAMP_ALBUM) {
                         var barrel = TableWorldSmoke.barrel(owner.serverLevel());
                         owner.getInventory().setItem(1, barrel.getItem(1).copyWithCount(1));
                         owner.getInventory().setItem(2, barrel.getItem(7).copyWithCount(1));
@@ -225,7 +225,7 @@ public final class TableClientSmoke {
                 if (!saved.isDone()) return;
                 saved.join();
                 player.closeContainer();
-                if (recording != Recording.BANDCAMP) {
+                if (recording != Recording.BANDCAMP_ALBUM) {
                     recording = Recording.values()[recording.ordinal() + 1];
                     step = Step.REMOTE_OPEN;
                 } else {

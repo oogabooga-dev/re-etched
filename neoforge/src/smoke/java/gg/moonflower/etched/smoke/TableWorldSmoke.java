@@ -34,6 +34,7 @@ final class TableWorldSmoke {
 
     static void craftAndPlace(ServerLevel level, boolean reopen) {
         if (!reopen) {
+            level.setBlockAndUpdate(BARREL.below(3), Blocks.BARREL.defaultBlockState());
             ItemStack plank = Items.OAK_PLANKS.getDefaultInstance();
             CraftingInput input = CraftingInput.of(3, 2, List.of(ItemStack.EMPTY, Items.DIAMOND.getDefaultInstance(),
                     Items.IRON_INGOT.getDefaultInstance(), plank, plank, plank));
@@ -67,7 +68,7 @@ final class TableWorldSmoke {
 
     enum Recording {
         LOCAL(8, ""), MP3(19, DiscHttpFixture.MP3_PATH), VORBIS(21, DiscHttpFixture.VORBIS_PATH),
-        WAV(23, DiscHttpFixture.WAV_PATH), BANDCAMP(25, DiscHttpFixture.BANDCAMP_PATH);
+        WAV(23, DiscHttpFixture.WAV_PATH), BANDCAMP(25, DiscHttpFixture.BANDCAMP_PATH), BANDCAMP_ALBUM(0, DiscHttpFixture.ALBUM_PATH);
 
         final int slot;
         final String path;
@@ -77,15 +78,19 @@ final class TableWorldSmoke {
             this.path = path;
         }
 
+        BarrelBlockEntity storage(ServerLevel level) {
+            return this == BANDCAMP_ALBUM ? (BarrelBlockEntity) level.getBlockEntity(BARREL.below(3)) : barrel(level);
+        }
+
         String url() {
-            return (this == BANDCAMP ? DiscHttpFixture.bandcampBase : DiscHttpFixture.base) + path;
+            return (this == BANDCAMP || this == BANDCAMP_ALBUM ? DiscHttpFixture.bandcampBase : DiscHttpFixture.base) + path;
         }
     }
 
     static void storeResult(ServerPlayer player, Recording recording) {
         check(player.containerMenu.getSlot(0).getItem().isEmpty() && player.containerMenu.getSlot(1).getItem().isEmpty()
                 && player.containerMenu.getSlot(2).getItem().isEmpty(), "inputs consumed and output cleared");
-        var barrel = barrel(player.serverLevel());
+        var barrel = recording.storage(player.serverLevel());
         var inv = player.getInventory();
         int slot = 0;
         while (slot < inv.items.size() && !inv.getItem(slot).is(Etched.ETCHED_MUSIC_DISC.get())) slot++;
@@ -94,7 +99,7 @@ final class TableWorldSmoke {
         barrel.setItem(recording.slot, result);
         if (recording != Recording.LOCAL) {
             var url = recording.url();
-            check(Etched.ETCHED_MUSIC_DISC.get().singleRemoteTrack(result).orElseThrow().url().equals(url), "saved URL");
+            check(Etched.ETCHED_MUSIC_DISC.get().getAlbum(result).orElseThrow().url().equals(url), "saved URL");
             var reference = Items.PAPER.getDefaultInstance();
             reference.set(DataComponents.CUSTOM_NAME, Component.literal(url));
             barrel.setItem(recording.slot + 1, reference);
@@ -120,9 +125,21 @@ final class TableWorldSmoke {
     }
 
     static void checkRemoteDisc(ServerLevel level, Recording recording) {
-        var barrel = barrel(level);
+        var barrel = recording.storage(level);
         var reference = barrel.getItem(recording.slot + 1).get(DataComponents.CUSTOM_NAME);
         var disc = barrel.getItem(recording.slot);
+        if (recording == Recording.BANDCAMP_ALBUM) {
+            var entries = disc.get(Etched.RECORDING.get()).entries();
+            String url = reference.getString();
+            var page = java.net.URI.create(url);
+            check(entries.size() == 3 && url.endsWith(recording.path)
+                    && entries.stream().map(t -> t.url()).toList().equals(List.of(url,
+                            page.resolve("/track/first").toString(), page.resolve("/track/second").toString()))
+                    && entries.stream().map(t -> t.artist()).toList().equals(List.of("A", "A", "B"))
+                    && entries.stream().map(t -> t.title().getString()).toList().equals(List.of("Pair", "First", "Second")),
+                    "restored album header, track pages, artists and order");
+            return;
+        }
         var track = Etched.ETCHED_MUSIC_DISC.get().singleRemoteTrack(disc).orElseThrow();
         check(reference != null && reference.getString().equals(track.url()) && track.url().endsWith(recording.path)
                 && track.artist().equals(recording == Recording.BANDCAMP ? "A & B" : "Автор A")

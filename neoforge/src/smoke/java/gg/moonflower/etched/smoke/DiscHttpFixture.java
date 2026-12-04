@@ -28,6 +28,8 @@ final class DiscHttpFixture {
     static final String WAV_PATH = "/recording?edition=wav";
     static final String WAV_PREVIEW = "/preview.wav";
     static final String BANDCAMP_PATH = "/track/needle?edition=1";
+    static final String ALBUM_PATH = "/album/pair";
+    static volatile boolean albumDiscClosed;
     static String bandcampBase;
     static volatile boolean bandcampClosed;
     static volatile boolean wavClosed;
@@ -69,7 +71,11 @@ final class DiscHttpFixture {
                 metadata(listener, VORBIS_PATH, "Application/Ogg; codecs=vorbis");
                 metadata(listener, WAV_PREVIEW, "audio/wav");
                 metadata(listener, WAV_PATH, "audio/x-wav");
-                bandcampPage(listener, "/old.mp3");
+                bandcampPage(listener, BANDCAMP_PATH, "/old.mp3");
+                ProviderRadioSmoke.serveTralbum(listener, ALBUM_PATH, """
+                        {"artist":"A","current":{"type":"album","title":"Pair"},"trackinfo":[
+                          {"title":"First","title_link":"/track/first"},{"artist":"B","title":"Second","title_link":"/track/second"}]}
+                        """);
                 stallUntilClosed(listener, () -> pendingOpen = true);
                 pendingClosed = true;
                 playUntilClosed(listener);
@@ -78,9 +84,14 @@ final class DiscHttpFixture {
                 vorbisClosed = true;
                 prefixUntilClosed(listener, WAV_PATH, "audio/wav", wavPrefix());
                 wavClosed = true;
-                bandcampPage(listener, "/current.mp3");
+                bandcampPage(listener, BANDCAMP_PATH, "/current.mp3");
                 playUntilClosed(listener, "/current.mp3");
                 bandcampClosed = true;
+                bandcampPage(listener, "/track/first", "/first.mp3");
+                playFinite(listener, "/first.mp3");
+                bandcampPage(listener, "/track/second", "/second.mp3");
+                playUntilClosed(listener, "/second.mp3");
+                albumDiscClosed = true;
 
                 playFinite(listener);
                 stallUntilClosed(listener, () -> coverPending = true);
@@ -122,12 +133,12 @@ final class DiscHttpFixture {
         });
     }
 
-    private static void bandcampPage(ServerSocket listener, String media) throws IOException {
+    private static void bandcampPage(ServerSocket listener, String path, String media) throws IOException {
         String json = """
                 {"artist":"A &amp; B","current":{"type":"track","title":"Needle &amp; Thread"},
                  "trackinfo":[{"title":"Playback entry","file":{"mp3-128":"%s%s"}}]}
                 """.formatted(base, media);
-        ProviderRadioSmoke.serveTralbum(listener, BANDCAMP_PATH, json);
+        ProviderRadioSmoke.serveTralbum(listener, path, json);
     }
 
     private static void metadata(ServerSocket listener, String path, String type) throws IOException {
@@ -172,9 +183,13 @@ final class DiscHttpFixture {
     }
 
     private static void playFinite(ServerSocket listener) throws IOException {
+        playFinite(listener, MP3_PATH);
+    }
+
+    private static void playFinite(ServerSocket listener, String path) throws IOException {
         try (var finite = listener.accept(); var mp3 = Objects.requireNonNull(
                 DiscHttpFixture.class.getResourceAsStream("/audio/mono.mp3"))) {
-            request(finite, "GET " + MP3_PATH);
+            request(finite, "GET " + path);
             headers(finite, "audio/mpeg", false);
             mp3.transferTo(finite.getOutputStream());
         }

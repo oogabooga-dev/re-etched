@@ -57,7 +57,7 @@ abstract class JukeboxBlockEntityMixin {
         var stack = getTheItem();
         if (stack.has(DataComponents.JUKEBOX_PLAYABLE)) return;
         if (stack.getItem() instanceof AlbumCoverItem || stack.getItem() instanceof EtchedMusicDiscItem disc
-                && (disc.localTracks(stack).findFirst().isPresent() || disc.singleRemoteTrack(stack).isPresent())) result.setReturnValue(15);
+                && disc.getMusic(stack).stream().flatMap(java.util.Arrays::stream).anyMatch(t -> TrackData.localSoundId(t.url()) != null || TrackData.remoteUrl(t.url()) != null)) result.setReturnValue(15);
     }
 
     @WrapOperation(method = "setTheItem", at = @At(value = "INVOKE",
@@ -77,7 +77,7 @@ abstract class JukeboxBlockEntityMixin {
         if (remote.isPresent()) {
             payload = new PlayRemoteRecordPacket(pos, remote.get().url(), song.value().description());
         } else if (LocalRecordPlayback.usesQueue(stack)) {
-            var tracks = LocalRecordPlayback.albumTracks(stack, server.registryAccess()).toList();
+            var tracks = LocalRecordPlayback.tracksInSlot(stack, server.registryAccess()).toList();
             payload = tracks.stream().anyMatch(track -> track.remoteUrl().isPresent())
                     ? new PlayMixedAlbumPacket(pos, tracks)
                     : new PlayLocalAlbumPacket(pos, tracks.stream().map(AlbumTrack::song).toList());

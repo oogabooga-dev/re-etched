@@ -10,7 +10,7 @@ import gg.moonflower.etched.client.radio.source.RadioResolveContext;
 import gg.moonflower.etched.client.radio.source.RadioResolveLimits;
 import gg.moonflower.etched.neoforge.Etched;
 import net.minecraft.network.chat.Component;
-import org.jetbrains.annotations.Nullable;
+import java.util.List;
 import java.io.IOException;
 import java.net.Proxy;
 import java.net.URI;
@@ -28,9 +28,9 @@ final class DiscUrlCheck {
             "audio/wav", "audio/x-wav", "application/octet-stream", "application/binary");
     private static final ThreadPoolExecutor workers = new ThreadPoolExecutor(2, 4, 30, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(16), Thread.ofPlatform().daemon().name("Etched disc URL check ", 0).factory());
-    record Result(boolean accepted, @Nullable TrackData track) {
-        static final Result REJECTED = new Result(false, null);
-        static final Result DIRECT = new Result(true, null);
+    record Result(boolean accepted, List<TrackData> tracks) {
+        static final Result REJECTED = new Result(false, List.of());
+        static final Result DIRECT = new Result(true, List.of());
     }
 
     private static final BandcampRadioSourceResolver bandcamp = new BandcampRadioSourceResolver();
@@ -47,8 +47,9 @@ final class DiscUrlCheck {
                 if (bandcamp.supports(uri)) {
                     var context = new RadioResolveContext(transport, policy, cancellation, RadioResolveLimits.DEFAULT);
                     try {
-                        var metadata = bandcamp.readTrackMetadata(uri, context);
-                        return new Result(true, new TrackData(url, metadata.artist(), Component.literal(metadata.title())));
+                        var tracks = bandcamp.readDiscMetadata(uri, context).stream().map(entry ->
+                                new TrackData(entry.page().toString(), entry.artist(), Component.literal(entry.title()))).toList();
+                        return new Result(true, tracks);
                     } catch (IOException failure) {
                         return Result.REJECTED;
                     }

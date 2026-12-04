@@ -3,6 +3,7 @@ package gg.moonflower.etched.client.radio.net;
 import gg.moonflower.etched.client.radio.RadioFailure;
 import gg.moonflower.etched.client.radio.RadioSession;
 import gg.moonflower.etched.client.radio.source.BandcampRadioSourceResolver;
+import gg.moonflower.etched.client.radio.source.DiscTrackMetadata;
 import gg.moonflower.etched.client.radio.source.RadioResolveContext;
 import gg.moonflower.etched.client.radio.source.RadioResolveLimits;
 import gg.moonflower.etched.client.radio.source.RadioResolvedSource;
@@ -57,18 +58,22 @@ class BandcampRadioSourceResolverTest {
     }
 
     @Test
-    void readsDiscMetadataWithoutOpeningAudioAndRejectsAlbumAsSingleTrack() throws Exception {
+    void readsDiscMetadataWithoutOpeningAudio() throws Exception {
         var single = response(TRACK, 200, html("""
                 {"artist":"A &amp; B","current":{"type":"track","title":"Needle &amp; Thread"}}
                 """));
-        var album = response(ALBUM, 200, albumHtml(FIRST_MEDIA, SECOND_MEDIA));
+        var album = response(ALBUM, 200, html("""
+                {"artist":"A","current":{"type":"album","title":"Pair"},"trackinfo":[
+                  {"title":"First","title_link":"/track/first"},{"artist":"B","title":"Second","title_link":"/track/second"}]}
+                """));
         var router = new RequestRouter().add(TRACK, single).add(ALBUM, album);
         var resolver = new BandcampRadioSourceResolver();
         var context = context(router.transport(), limits());
-        assertEquals(new BandcampRadioSourceResolver.TrackMetadata("A & B", "Needle & Thread"),
-                resolver.readTrackMetadata(TRACK, context));
-        assertEquals(RadioFailure.Code.UNSUPPORTED_AUDIO,
-                assertThrows(RadioSourceException.class, () -> resolver.readTrackMetadata(ALBUM, context)).code());
+        assertEquals(List.of(new DiscTrackMetadata(TRACK, "A & B", "Needle & Thread")),
+                resolver.readDiscMetadata(TRACK, context));
+        assertEquals(List.of(new DiscTrackMetadata(ALBUM, "A", "Pair"),
+                new DiscTrackMetadata(ALBUM.resolve("/track/first"), "A", "First"),
+                new DiscTrackMetadata(ALBUM.resolve("/track/second"), "B", "Second")), resolver.readDiscMetadata(ALBUM, context));
         assertTrue(single.disconnected);
         assertTrue(album.disconnected);
     }

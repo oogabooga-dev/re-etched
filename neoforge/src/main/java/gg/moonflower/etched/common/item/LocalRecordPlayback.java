@@ -72,11 +72,6 @@ public final class LocalRecordPlayback {
         }
     }
 
-    public static Stream<AlbumTrack> albumTracks(ItemStack stack, HolderLookup.Provider lookup) {
-        if (!(stack.getItem() instanceof AlbumCoverItem)) return localSongs(stack, lookup).map(AlbumTrack::local);
-        return tracksInSlot(stack, lookup);
-    }
-
     public static Stream<AlbumTrack> tracksInSlot(ItemStack stack, HolderLookup.Provider lookup) {
         return records(stack).flatMap(record -> {
             if (record.has(DataComponents.JUKEBOX_PLAYABLE) || !(record.getItem() instanceof EtchedMusicDiscItem)) {
@@ -99,7 +94,7 @@ public final class LocalRecordPlayback {
         if (usesQueue(stack)) {
             // Each client advances on actual audio completion. The first song's duration
             // must not stop subsequent tracks, whose lengths may be resource-pack specific.
-            return albumTracks(stack, lookup).map(AlbumTrack::song).findFirst().map(first ->
+            return tracksInSlot(stack, lookup).map(AlbumTrack::song).findFirst().map(first ->
                     new JukeboxSong(first.soundEvent(), first.description(), UNTIL_EJECTED, 15));
         }
         if (!(stack.getItem() instanceof EtchedMusicDiscItem disc)) return Optional.empty();

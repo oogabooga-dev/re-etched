@@ -33,7 +33,7 @@ sharedSources.include radioPackage + 'net/*.java', radioPackage + 'stream/RadioP
         radioPackage + 'stream/RadioBufferedInputStream.java', radioPackage + 'stream/RadioStreamException.java',
         radioPackage + 'stream/IcyInputStream.java', 'gg/moonflower/etched/api/sound/SoundStopListener.java'
 for (name in ['SoundCloudRadioSourceResolver', 'SoundCloudHlsSource', 'FragmentedMp4Aac',
-              'BandcampRadioSourceResolver', 'CompositeRadioSourceResolver', 'DirectRadioSourceResolver',
+              'BandcampRadioSourceResolver', 'DiscTrackMetadata', 'CompositeRadioSourceResolver', 'DirectRadioSourceResolver',
               'RadioResolveLimits', 'RadioResolutionBudget', 'RadioHttpStatus',
               'RadioResolvedSource', 'RadioSourceException', 'RadioSourceProgram', 'RadioSourceProgramResolver',
               'M3uRadioPlaylistParser', 'PlsRadioPlaylistParser', 'RadioPlaylistEntry', 'RadioPlaylistUris']) {

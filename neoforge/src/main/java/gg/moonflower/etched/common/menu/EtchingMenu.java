@@ -218,13 +218,14 @@ public class EtchingMenu extends AbstractContainerMenu {
         if (tracks.length == 1 && !label.isEmpty()) {
             tracks[0] = tracks[0].withArtist(SimpleMusicLabelItem.getAuthor(label)).withTitle(SimpleMusicLabelItem.getTitle(label));
         }
-        if (remote != null) tracks = new TrackData[]{checked.track() != null ? checked.track() : tracks[0]};
+        if (!checked.tracks().isEmpty()) tracks = checked.tracks().toArray(TrackData[]::new);
+        else if (remote != null) tracks = new TrackData[]{tracks[0].withUrl(remote)};
         for (int i = 0; i < tracks.length; i++) {
             TrackData track = tracks[i];
             if (track.artist().equals(TrackData.EMPTY.artist())) {
                 track = track.withArtist(SimpleMusicLabelItem.getAuthor(label));
             }
-            tracks[i] = track.withUrl(sound != null ? sound.toString() : remote);
+            tracks[i] = sound == null ? track : track.withUrl(sound.toString());
         }
         EtchedMusicDiscItem.setMusic(output, tracks);
 

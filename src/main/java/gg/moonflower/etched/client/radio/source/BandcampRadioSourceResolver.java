@@ -93,24 +93,34 @@ public final class BandcampRadioSourceResolver implements RadioSourceProgramReso
         return parsePage(page.uri(), page.root(), context);
     }
 
-    public record TrackMetadata(String artist, String title) {}
-
-    /** Read the permanent track page for a disc. Media URLs are resolved later, at playback. */
-    public TrackMetadata readTrackMetadata(URI input, RadioResolveContext context) throws RadioSourceException {
-        JsonObject root = fetchPageData(input, context).root();
+    /** The first entry describes the input page. Album tracks follow it in the order printed on the page. */
+    public List<DiscTrackMetadata> readDiscMetadata(URI input, RadioResolveContext context) throws RadioSourceException {
+        PageData page = fetchPageData(input, context);
+        JsonObject root = page.root();
         try {
             JsonObject current = requiredObject(root, "current");
-            if (!"track".equals(requiredString(current, "type"))) {
-                throw new JsonParseException("Expected a single Bandcamp track");
-            }
+            String type = requiredString(current, "type");
             String artist = StringEscapeUtils.unescapeHtml4(requiredString(root, "artist"));
-            String title = StringEscapeUtils.unescapeHtml4(requiredString(current, "title"));
-            if (artist.length() > context.limits().maxLineLength() || title.length() > context.limits().maxLineLength()) {
-                throw failure(RadioFailure.Code.RESOURCE_LIMIT, "Bandcamp disc metadata exceeds the configured text limit", null);
+            var header = DiscTrackMetadata.checked(input, artist,
+                    StringEscapeUtils.unescapeHtml4(requiredString(current, "title")), context);
+            if ("track".equals(type)) return List.of(header);
+            JsonArray tracks = root.getAsJsonArray("trackinfo");
+            if (!"album".equals(type) || tracks == null || tracks.size() == 0) {
+                throw new JsonParseException("Expected a track or a nonempty album");
             }
-            return new TrackMetadata(artist, title);
-        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException exception) {
-            throw failure(RadioFailure.Code.UNSUPPORTED_AUDIO, "Bandcamp track metadata is invalid", exception);
+            context.budget().consumeEntries(tracks.size());
+            var entries = new ArrayList<DiscTrackMetadata>(tracks.size() + 1);
+            entries.add(header);
+            for (var element : tracks) {
+                var track = element.getAsJsonObject();
+                String credited = optionalString(track, "artist");
+                entries.add(DiscTrackMetadata.checked(bandcampTrackUri(page.uri(), requiredString(track, "title_link")),
+                        credited == null ? artist : StringEscapeUtils.unescapeHtml4(credited),
+                        StringEscapeUtils.unescapeHtml4(requiredString(track, "title")), context));
+            }
+            return List.copyOf(entries);
+        } catch (JsonParseException | IllegalStateException | IllegalArgumentException | ClassCastException | UnsupportedOperationException exception) {
+            throw failure(RadioFailure.Code.UNSUPPORTED_AUDIO, "Bandcamp disc metadata is invalid", exception);
         }
     }
 
