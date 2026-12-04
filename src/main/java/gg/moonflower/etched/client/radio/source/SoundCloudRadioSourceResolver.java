@@ -122,6 +122,52 @@ public final class SoundCloudRadioSourceResolver implements RadioSourceProgramRe
         return new RadioSourceProgram(RadioSourceProgram.Kind.SERVICE_TRACKS, input, tracks);
     }
 
+    /** Looks up permanent page URLs and credits without opening any audio stream. */
+    public List<DiscTrackMetadata> readDiscMetadata(URI input, RadioResolveContext context) throws RadioSourceException {
+        if (!supports(input)) {
+            throw failure(RadioFailure.Code.INVALID_URL, false, "Invalid SoundCloud disc URL", null);
+        }
+        var auth = new AuthState();
+        var page = resolvePage(input, context, auth);
+        var user = requiredObject(page, "user", "SoundCloud page");
+        var header = DiscTrackMetadata.checked(input, requiredString(user, "username", "SoundCloud user"),
+                requiredString(page, "title", "SoundCloud page"), context);
+        String kind = requiredString(page, "kind", "SoundCloud page");
+        if ("track".equals(kind)) return List.of(header);
+        if (!"playlist".equals(kind)) {
+            throw failure(RadioFailure.Code.UNSUPPORTED_AUDIO, false, "Expected a SoundCloud track or playlist", null);
+        }
+
+        var entries = requiredArray(page, "tracks", "SoundCloud playlist");
+        context.budget().consumeEntries(entries.size());
+        var tracks = new ArrayList<DiscTrackMetadata>(entries.size() + 1);
+        tracks.add(header);
+        for (int i = 0; i < entries.size(); i++) {
+            context.cancellation().throwIfCancelled();
+            try {
+                var track = object(entries.get(i), "SoundCloud playlist entry");
+                if (isExplicitlyUnavailable(track)) continue;
+                var ref = trackReference(track, null, i);
+                if (ref.apiTrack()) {
+                    track = authenticatedJson(ref.source(), context, auth);
+                    if (isExplicitlyUnavailable(track)) continue;
+                    ref = trackReference(track, null, i);
+                }
+                if (ref.apiTrack() || ref.title() == null) continue;
+                var artist = track.has("user")
+                        ? requiredString(requiredObject(track, "user", "SoundCloud track"), "username", "SoundCloud user")
+                        : header.artist();
+                tracks.add(DiscTrackMetadata.checked(ref.source(), artist, ref.title(), context));
+            } catch (RadioSourceException exception) {
+                if (exception.code() != RadioFailure.Code.UNSUPPORTED_AUDIO) throw exception;
+            }
+        }
+        if (tracks.size() == 1) {
+            throw failure(RadioFailure.Code.UNSUPPORTED_AUDIO, false, "The SoundCloud playlist has no available tracks", null);
+        }
+        return List.copyOf(tracks);
+    }
+
     private RadioResolvedSource openTrack(TrackReference track, RadioResolveContext context)
             throws RadioSourceException {
         AuthState auth = new AuthState();

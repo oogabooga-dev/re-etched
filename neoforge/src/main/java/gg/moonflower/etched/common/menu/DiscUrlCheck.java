@@ -6,6 +6,7 @@ import gg.moonflower.etched.client.radio.net.DefaultRadioNetworkPolicy;
 import gg.moonflower.etched.client.radio.net.RadioHttpRequest;
 import gg.moonflower.etched.client.radio.net.RadioHttpTransportImpl;
 import gg.moonflower.etched.client.radio.source.BandcampRadioSourceResolver;
+import gg.moonflower.etched.client.radio.source.SoundCloudRadioSourceResolver;
 import gg.moonflower.etched.client.radio.source.RadioResolveContext;
 import gg.moonflower.etched.client.radio.source.RadioResolveLimits;
 import gg.moonflower.etched.neoforge.Etched;
@@ -34,6 +35,7 @@ final class DiscUrlCheck {
     }
 
     private static final BandcampRadioSourceResolver bandcamp = new BandcampRadioSourceResolver();
+    private static final SoundCloudRadioSourceResolver soundCloud = new SoundCloudRadioSourceResolver();
     private static final DefaultRadioNetworkPolicy policy = new DefaultRadioNetworkPolicy(Etched.ALLOW_PRIVATE_ETCHING_HOSTS::get);
     private static final RadioHttpTransportImpl transport = new RadioHttpTransportImpl(Proxy.NO_PROXY,
             policy,
@@ -44,10 +46,12 @@ final class DiscUrlCheck {
         try {
             return CompletableFuture.supplyAsync(() -> {
                 URI uri = URI.create(url);
-                if (bandcamp.supports(uri)) {
+                boolean isBandcamp = bandcamp.supports(uri);
+                if (isBandcamp || soundCloud.supports(uri)) {
                     var context = new RadioResolveContext(transport, policy, cancellation, RadioResolveLimits.DEFAULT);
                     try {
-                        var tracks = bandcamp.readDiscMetadata(uri, context).stream().map(entry ->
+                        var metadata = isBandcamp ? bandcamp.readDiscMetadata(uri, context) : soundCloud.readDiscMetadata(uri, context);
+                        var tracks = metadata.stream().map(entry ->
                                 new TrackData(entry.page().toString(), entry.artist(), Component.literal(entry.title()))).toList();
                         return new Result(true, tracks);
                     } catch (IOException failure) {

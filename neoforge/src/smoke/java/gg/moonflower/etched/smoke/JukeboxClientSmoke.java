@@ -38,7 +38,7 @@ public final class JukeboxClientSmoke {
     private static final String THIRTEEN = "minecraft:music_disc.13";
     private static final String RECORD_STREAM = "etched:record_stream";
     private enum Sample {
-        TABLE(THIRTEEN), REMOTE_PENDING(), REMOTE_PLAY(RECORD_STREAM), VORBIS_PLAY(RECORD_STREAM), WAV_PLAY(RECORD_STREAM), BANDCAMP_PLAY(RECORD_STREAM), BANDCAMP_ALBUM(RECORD_STREAM, RECORD_STREAM),
+        TABLE(THIRTEEN), REMOTE_PENDING(), REMOTE_PLAY(RECORD_STREAM), VORBIS_PLAY(RECORD_STREAM), WAV_PLAY(RECORD_STREAM), BANDCAMP_PLAY(RECORD_STREAM), BANDCAMP_ALBUM(RECORD_STREAM, RECORD_STREAM), SOUNDCLOUD_SET(RECORD_STREAM, RECORD_STREAM),
         MIXED_END(INTRO, RECORD_STREAM, OUTRO), MIXED_PENDING(), MIXED_EJECT(RECORD_STREAM), PACK("etched_smoke:pack_track"), VANILLA(CAT),
         DISC_END(INTRO, OUTRO), DISC_EJECT(INTRO, CAT),
         ADVANCE(INTRO, CAT), HOPPER(INTRO, CAT), EARLY_EJECTION(THIRTEEN), NATURAL_END(INTRO, OUTRO, INTRO);
@@ -48,13 +48,14 @@ public final class JukeboxClientSmoke {
                 case REMOTE_PENDING, REMOTE_PLAY -> TableWorldSmoke.Recording.MP3;
                 case VORBIS_PLAY -> TableWorldSmoke.Recording.VORBIS;
                 case BANDCAMP_ALBUM -> TableWorldSmoke.Recording.BANDCAMP_ALBUM;
+                case SOUNDCLOUD_SET -> TableWorldSmoke.Recording.SOUNDCLOUD_SET;
                 case BANDCAMP_PLAY -> TableWorldSmoke.Recording.BANDCAMP;
                 case WAV_PLAY -> TableWorldSmoke.Recording.WAV;
                 default -> null;
             };
         }
 
-        boolean waitsForEnd() { return this == NATURAL_END || this == DISC_END || this == MIXED_END; }
+        boolean waitsForEnd() { return this == NATURAL_END || this == DISC_END || this == MIXED_END || this == SOUNDCLOUD_SET; }
 
         final List<String> expectedStarts;
         Sample(String... expectedStarts) { this.expectedStarts = List.of(expectedStarts); }

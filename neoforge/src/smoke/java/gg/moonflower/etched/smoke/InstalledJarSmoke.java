@@ -38,11 +38,9 @@ public final class InstalledJarSmoke {
             if (Boolean.getBoolean("etched.smoke.tableReopen")) {
                 RadioWorldSmoke.checkSaved(event.getServer().overworld(), RadioWorldSmoke.SECOND);
                 TableWorldSmoke.checkSavedRecording(event.getServer().overworld());
-                TableWorldSmoke.checkRemoteDisc(event.getServer().overworld(), TableWorldSmoke.Recording.MP3);
-                TableWorldSmoke.checkRemoteDisc(event.getServer().overworld(), TableWorldSmoke.Recording.VORBIS);
-                TableWorldSmoke.checkRemoteDisc(event.getServer().overworld(), TableWorldSmoke.Recording.WAV);
-                TableWorldSmoke.checkRemoteDisc(event.getServer().overworld(), TableWorldSmoke.Recording.BANDCAMP);
-                TableWorldSmoke.checkRemoteDisc(event.getServer().overworld(), TableWorldSmoke.Recording.BANDCAMP_ALBUM);
+                for (var recording : TableWorldSmoke.Recording.values()) {
+                    if (recording != TableWorldSmoke.Recording.LOCAL) TableWorldSmoke.checkRemoteDisc(event.getServer().overworld(), recording);
+                }
                 TableWorldSmoke.checkSavedMultiTrackDisc(event.getServer().overworld());
                 AlbumMenuWorldSmoke.checkSaved(event.getServer().overworld());
                 BoomboxWorldSmoke.checkMenuWorld(event.getServer().overworld());

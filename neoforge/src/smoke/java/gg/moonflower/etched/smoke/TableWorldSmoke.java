@@ -68,7 +68,8 @@ final class TableWorldSmoke {
 
     enum Recording {
         LOCAL(8, ""), MP3(19, DiscHttpFixture.MP3_PATH), VORBIS(21, DiscHttpFixture.VORBIS_PATH),
-        WAV(23, DiscHttpFixture.WAV_PATH), BANDCAMP(25, DiscHttpFixture.BANDCAMP_PATH), BANDCAMP_ALBUM(0, DiscHttpFixture.ALBUM_PATH);
+        WAV(23, DiscHttpFixture.WAV_PATH), BANDCAMP(25, DiscHttpFixture.BANDCAMP_PATH), BANDCAMP_ALBUM(0, DiscHttpFixture.ALBUM_PATH),
+        SOUNDCLOUD(2, SoundCloudRadioFixture.SINGLE_URL), SOUNDCLOUD_SET(4, SoundCloudRadioFixture.SET_URL);
 
         final int slot;
         final String path;
@@ -79,10 +80,11 @@ final class TableWorldSmoke {
         }
 
         BarrelBlockEntity storage(ServerLevel level) {
-            return this == BANDCAMP_ALBUM ? (BarrelBlockEntity) level.getBlockEntity(BARREL.below(3)) : barrel(level);
+            return slot < 8 ? (BarrelBlockEntity) level.getBlockEntity(BARREL.below(3)) : barrel(level);
         }
 
         String url() {
+            if (this == SOUNDCLOUD || this == SOUNDCLOUD_SET) return path;
             return (this == BANDCAMP || this == BANDCAMP_ALBUM ? DiscHttpFixture.bandcampBase : DiscHttpFixture.base) + path;
         }
     }
@@ -128,6 +130,16 @@ final class TableWorldSmoke {
         var barrel = recording.storage(level);
         var reference = barrel.getItem(recording.slot + 1).get(DataComponents.CUSTOM_NAME);
         var disc = barrel.getItem(recording.slot);
+        if (recording == Recording.SOUNDCLOUD_SET) {
+            var entries = disc.get(Etched.RECORDING.get()).entries();
+            check(reference.getString().equals(recording.path)
+                    && entries.stream().map(t -> t.url()).toList().equals(List.of(recording.path,
+                            SoundCloudRadioFixture.SINGLE_URL, SoundCloudRadioFixture.GUEST_URL))
+                    && entries.stream().map(t -> t.artist()).toList().equals(List.of("Solo", "Solo", "Guest"))
+                    && entries.stream().map(t -> t.title().getString()).toList().equals(List.of("Pair", "Needle", "Encore")),
+                    "restored SoundCloud set pages and credits");
+            return;
+        }
         if (recording == Recording.BANDCAMP_ALBUM) {
             var entries = disc.get(Etched.RECORDING.get()).entries();
             String url = reference.getString();
@@ -142,8 +154,8 @@ final class TableWorldSmoke {
         }
         var track = Etched.ETCHED_MUSIC_DISC.get().singleRemoteTrack(disc).orElseThrow();
         check(reference != null && reference.getString().equals(track.url()) && track.url().endsWith(recording.path)
-                && track.artist().equals(recording == Recording.BANDCAMP ? "A & B" : "Автор A")
-                && track.title().getString().equals(recording == Recording.BANDCAMP ? "Needle & Thread" : "Название A"),
+                && track.artist().equals(switch (recording) { case BANDCAMP -> "A & B"; case SOUNDCLOUD -> "Solo"; default -> "Автор A"; })
+                && track.title().getString().equals(switch (recording) { case BANDCAMP -> "Needle & Thread"; case SOUNDCLOUD -> "Needle"; default -> "Название A"; }),
                 "restored " + recording + " recording");
     }
 

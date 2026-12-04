@@ -170,7 +170,7 @@ public final class TableClientSmoke {
             }
             case REMOTE_INPUT -> {
                 if (!menu.getSlot(0).hasItem() || !menu.getSlot(1).hasItem() || !field(screen).isVisible()) return;
-                if (recording == Recording.BANDCAMP || recording == Recording.BANDCAMP_ALBUM) {
+                if (recording != Recording.MP3 && recording != Recording.VORBIS && recording != Recording.WAV) {
                     field(screen).setValue(recording.url());
                     step = Step.REMOTE_TAKE;
                 } else if (recording != Recording.MP3) {
@@ -212,7 +212,7 @@ public final class TableClientSmoke {
                 saved = server.submit(() -> {
                     var owner = server.getPlayerList().getPlayer(id);
                     TableWorldSmoke.storeResult(owner, recording);
-                    if (recording != Recording.BANDCAMP_ALBUM) {
+                    if (recording != Recording.SOUNDCLOUD_SET) {
                         var barrel = TableWorldSmoke.barrel(owner.serverLevel());
                         owner.getInventory().setItem(1, barrel.getItem(1).copyWithCount(1));
                         owner.getInventory().setItem(2, barrel.getItem(7).copyWithCount(1));
@@ -225,7 +225,7 @@ public final class TableClientSmoke {
                 if (!saved.isDone()) return;
                 saved.join();
                 player.closeContainer();
-                if (recording != Recording.BANDCAMP_ALBUM) {
+                if (recording != Recording.SOUNDCLOUD_SET) {
                     recording = Recording.values()[recording.ordinal() + 1];
                     step = Step.REMOTE_OPEN;
                 } else {

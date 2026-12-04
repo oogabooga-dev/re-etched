@@ -37,6 +37,43 @@ class SoundCloudRadioSourceResolverTest {
     private static final URI TRACK = URI.create("https://soundcloud.com/artist/track");
 
     @Test
+    void discKeepsOriginalTrackPageAndCredits() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            fixture.installDiscovery("disc-client");
+            fixture.server.handle("/resolve", exchange -> respondJson(exchange, 200,
+                    """
+                    {"kind":"track","title":"Single","user":{"username":"Artist"}}
+                    """));
+            assertEquals(java.util.List.of(new DiscTrackMetadata(TRACK, "Artist", "Single")),
+                    fixture.resolver.readDiscMetadata(TRACK, fixture.context()));
+        }
+    }
+
+    @Test
+    void discSetHydratesIdsSkipsUnavailableTracksAndKeepsOrderedPermanentPages() throws Exception {
+        URI set = URI.create("https://soundcloud.com/artist/sets/first");
+        try (Fixture fixture = new Fixture()) {
+            fixture.installDiscovery("disc-client");
+            fixture.server.handle("/resolve", exchange -> respondJson(exchange, 200,
+                    """
+                    {"kind":"playlist","title":"Set","user":{"username":"Artist"},"tracks":[
+                      {"id":20,"policy":"BLOCK"}, {"id":21}, {"id":22},
+                      {"title":"Incomplete"}, {"title":"Wrong domain","permalink_url":"https://example.com/song"},
+                      {"title":"Encore","permalink_url":"https://soundcloud.com/artist/encore"}]}
+                    """));
+            fixture.server.handle("/tracks/21", exchange -> respondJson(exchange, 200,
+                    """
+                    {"title":"Guest track","user":{"username":"Guest"},"permalink_url":"https://soundcloud.com/guest/song"}
+                    """));
+            fixture.server.handle("/tracks/22", exchange -> respondJson(exchange, 200, "{\"streamable\":false}"));
+            assertEquals(java.util.List.of(new DiscTrackMetadata(set, "Artist", "Set"),
+                            new DiscTrackMetadata(URI.create("https://soundcloud.com/guest/song"), "Guest", "Guest track"),
+                            new DiscTrackMetadata(URI.create("https://soundcloud.com/artist/encore"), "Artist", "Encore")),
+                    fixture.resolver.readDiscMetadata(set, fixture.context()));
+        }
+    }
+
+    @Test
     void discPlaybackDecodesProgressiveAudioIndependentlyForBothDevices() throws Exception {
         byte[] mp3;
         try (var input = getClass().getResourceAsStream("/gg/moonflower/etched/client/radio/audio/mono.mp3")) {

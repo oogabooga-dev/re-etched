@@ -76,6 +76,7 @@ final class DiscHttpFixture {
                         {"artist":"A","current":{"type":"album","title":"Pair"},"trackinfo":[
                           {"title":"First","title_link":"/track/first"},{"artist":"B","title":"Second","title_link":"/track/second"}]}
                         """);
+                SoundCloudRadioFixture.discMetadata();
                 stallUntilClosed(listener, () -> pendingOpen = true);
                 pendingClosed = true;
                 playUntilClosed(listener);
@@ -92,6 +93,7 @@ final class DiscHttpFixture {
                 bandcampPage(listener, "/track/second", "/second.mp3");
                 playUntilClosed(listener, "/second.mp3");
                 albumDiscClosed = true;
+                SoundCloudRadioFixture.playDiscSet();
 
                 playFinite(listener);
                 stallUntilClosed(listener, () -> coverPending = true);
