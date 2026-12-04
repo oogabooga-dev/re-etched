@@ -38,7 +38,7 @@ public final class JukeboxClientSmoke {
     private static final String THIRTEEN = "minecraft:music_disc.13";
     private static final String RECORD_STREAM = "etched:record_stream";
     private enum Sample {
-        TABLE(THIRTEEN), REMOTE_PENDING(), REMOTE_PLAY(RECORD_STREAM), VORBIS_PLAY(RECORD_STREAM), WAV_PLAY(RECORD_STREAM),
+        TABLE(THIRTEEN), REMOTE_PENDING(), REMOTE_PLAY(RECORD_STREAM), VORBIS_PLAY(RECORD_STREAM), WAV_PLAY(RECORD_STREAM), BANDCAMP_PLAY(RECORD_STREAM),
         MIXED_END(INTRO, RECORD_STREAM, OUTRO), MIXED_PENDING(), MIXED_EJECT(RECORD_STREAM), PACK("etched_smoke:pack_track"), VANILLA(CAT),
         DISC_END(INTRO, OUTRO), DISC_EJECT(INTRO, CAT),
         ADVANCE(INTRO, CAT), HOPPER(INTRO, CAT), EARLY_EJECTION(THIRTEEN), NATURAL_END(INTRO, OUTRO, INTRO);
@@ -47,6 +47,7 @@ public final class JukeboxClientSmoke {
             return switch (this) {
                 case REMOTE_PENDING, REMOTE_PLAY -> TableWorldSmoke.Recording.MP3;
                 case VORBIS_PLAY -> TableWorldSmoke.Recording.VORBIS;
+                case BANDCAMP_PLAY -> TableWorldSmoke.Recording.BANDCAMP;
                 case WAV_PLAY -> TableWorldSmoke.Recording.WAV;
                 default -> null;
             };
@@ -153,6 +154,7 @@ public final class JukeboxClientSmoke {
             case STOPPED -> {
                 DiscHttpFixture.checkRequests();
                 if (sample == Sample.VORBIS_PLAY && !DiscHttpFixture.vorbisClosed) return false;
+                if (sample == Sample.BANDCAMP_PLAY && !DiscHttpFixture.bandcampClosed) return false;
                 if (sample == Sample.WAV_PLAY && !DiscHttpFixture.wavClosed) return false;
                 if (sample == Sample.MIXED_PENDING && !DiscHttpFixture.coverPendingClosed
                         || sample == Sample.MIXED_EJECT && !DiscHttpFixture.coverPlayingClosed) return false;

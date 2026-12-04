@@ -118,6 +118,10 @@ final class ProviderRadioSmoke {
         String json = """
                 {"current":{"type":"%s"},"trackinfo":[%s]}
                 """.formatted(type, tracks);
+        serveTralbum(listener, path, json);
+    }
+
+    static void serveTralbum(ServerSocket listener, String path, String json) throws IOException {
         String html = "<script data-tralbum=\"" + json.replace("&", "&amp;").replace("\"", "&quot;") + "\"></script>";
         DirectRadioClientSmoke.serveResponse(listener, path, "200 OK", "text/html", html.getBytes(StandardCharsets.UTF_8));
     }

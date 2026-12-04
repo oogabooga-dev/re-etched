@@ -41,6 +41,7 @@ public final class InstalledJarSmoke {
                 TableWorldSmoke.checkRemoteDisc(event.getServer().overworld(), TableWorldSmoke.Recording.MP3);
                 TableWorldSmoke.checkRemoteDisc(event.getServer().overworld(), TableWorldSmoke.Recording.VORBIS);
                 TableWorldSmoke.checkRemoteDisc(event.getServer().overworld(), TableWorldSmoke.Recording.WAV);
+                TableWorldSmoke.checkRemoteDisc(event.getServer().overworld(), TableWorldSmoke.Recording.BANDCAMP);
                 TableWorldSmoke.checkSavedMultiTrackDisc(event.getServer().overworld());
                 AlbumMenuWorldSmoke.checkSaved(event.getServer().overworld());
                 BoomboxWorldSmoke.checkMenuWorld(event.getServer().overworld());

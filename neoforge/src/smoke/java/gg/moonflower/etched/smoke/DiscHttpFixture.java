@@ -27,6 +27,9 @@ final class DiscHttpFixture {
     static final String VORBIS_PREVIEW = "/preview.ogg";
     static final String WAV_PATH = "/recording?edition=wav";
     static final String WAV_PREVIEW = "/preview.wav";
+    static final String BANDCAMP_PATH = "/track/needle?edition=1";
+    static String bandcampBase;
+    static volatile boolean bandcampClosed;
     static volatile boolean wavClosed;
     static volatile boolean vorbisClosed;
     static volatile boolean rejectedPageSent;
@@ -53,6 +56,7 @@ final class DiscHttpFixture {
         var listener = new ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"));
         listener.setSoTimeout(180_000);
         base = "http://127.0.0.1:" + listener.getLocalPort();
+        bandcampBase = "http://etched-smoke.bandcamp.com:" + listener.getLocalPort();
         requests = CompletableFuture.runAsync(() -> {
             try (listener) {
                 try (var html = listener.accept()) {
@@ -65,6 +69,7 @@ final class DiscHttpFixture {
                 metadata(listener, VORBIS_PATH, "Application/Ogg; codecs=vorbis");
                 metadata(listener, WAV_PREVIEW, "audio/wav");
                 metadata(listener, WAV_PATH, "audio/x-wav");
+                bandcampPage(listener, "/old.mp3");
                 stallUntilClosed(listener, () -> pendingOpen = true);
                 pendingClosed = true;
                 playUntilClosed(listener);
@@ -73,6 +78,9 @@ final class DiscHttpFixture {
                 vorbisClosed = true;
                 prefixUntilClosed(listener, WAV_PATH, "audio/wav", wavPrefix());
                 wavClosed = true;
+                bandcampPage(listener, "/current.mp3");
+                playUntilClosed(listener, "/current.mp3");
+                bandcampClosed = true;
 
                 playFinite(listener);
                 stallUntilClosed(listener, () -> coverPending = true);
@@ -112,6 +120,14 @@ final class DiscHttpFixture {
                 throw new UncheckedIOException(failure);
             }
         });
+    }
+
+    private static void bandcampPage(ServerSocket listener, String media) throws IOException {
+        String json = """
+                {"artist":"A &amp; B","current":{"type":"track","title":"Needle &amp; Thread"},
+                 "trackinfo":[{"title":"Playback entry","file":{"mp3-128":"%s%s"}}]}
+                """.formatted(base, media);
+        ProviderRadioSmoke.serveTralbum(listener, BANDCAMP_PATH, json);
     }
 
     private static void metadata(ServerSocket listener, String path, String type) throws IOException {
@@ -165,9 +181,13 @@ final class DiscHttpFixture {
     }
 
     private static void playUntilClosed(ServerSocket listener) throws IOException {
+        playUntilClosed(listener, MP3_PATH);
+    }
+
+    private static void playUntilClosed(ServerSocket listener, String path) throws IOException {
         try (var client = listener.accept(); var mp3 = Objects.requireNonNull(
                 DiscHttpFixture.class.getResourceAsStream("/audio/stereo-long.mp3"))) {
-            var input = request(client, "GET " + MP3_PATH);
+            var input = request(client, "GET " + path);
             headers(client, "audio/mpeg", false);
             var output = client.getOutputStream();
             byte[] sample = mp3.readAllBytes();

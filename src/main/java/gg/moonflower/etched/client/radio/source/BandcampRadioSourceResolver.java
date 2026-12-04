@@ -56,13 +56,6 @@ public final class BandcampRadioSourceResolver implements RadioSourceProgramReso
     @Override
     public RadioSourceProgram resolveProgram(URI input, RadioResolveContext context)
             throws RadioSourceException {
-        Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(context, "context");
-        if (!this.supports(input)) {
-            throw failure(RadioFailure.Code.INVALID_URL,
-                    "Bandcamp radio sources must use an HTTP(S) bandcamp.com URL without user info", null);
-        }
-
         ParsedPage page = this.fetchPage(input, context);
         List<RadioSourceProgram.Track> descriptors = new ArrayList<>(page.tracks().size());
         for (ParsedTrack track : page.tracks()) {
@@ -96,9 +89,44 @@ public final class BandcampRadioSourceResolver implements RadioSourceProgramReso
 
     private ParsedPage fetchPage(URI servicePage, RadioResolveContext context)
             throws RadioSourceException {
+        PageData page = fetchPageData(servicePage, context);
+        return parsePage(page.uri(), page.root(), context);
+    }
+
+    public record TrackMetadata(String artist, String title) {}
+
+    /** Read the permanent track page for a disc. Media URLs are resolved later, at playback. */
+    public TrackMetadata readTrackMetadata(URI input, RadioResolveContext context) throws RadioSourceException {
+        JsonObject root = fetchPageData(input, context).root();
+        try {
+            JsonObject current = requiredObject(root, "current");
+            if (!"track".equals(requiredString(current, "type"))) {
+                throw new JsonParseException("Expected a single Bandcamp track");
+            }
+            String artist = StringEscapeUtils.unescapeHtml4(requiredString(root, "artist"));
+            String title = StringEscapeUtils.unescapeHtml4(requiredString(current, "title"));
+            if (artist.length() > context.limits().maxLineLength() || title.length() > context.limits().maxLineLength()) {
+                throw failure(RadioFailure.Code.RESOURCE_LIMIT, "Bandcamp disc metadata exceeds the configured text limit", null);
+            }
+            return new TrackMetadata(artist, title);
+        } catch (JsonParseException | IllegalStateException | UnsupportedOperationException exception) {
+            throw failure(RadioFailure.Code.UNSUPPORTED_AUDIO, "Bandcamp track metadata is invalid", exception);
+        }
+    }
+
+    private record PageData(URI uri, JsonObject root) {}
+
+    private PageData fetchPageData(URI input, RadioResolveContext context) throws RadioSourceException {
+        Objects.requireNonNull(input, "input");
+        Objects.requireNonNull(context, "context");
+        if (!this.supports(input)) {
+            throw failure(RadioFailure.Code.INVALID_URL,
+                    "Bandcamp sources must use an HTTP(S) bandcamp.com URL without user info", null);
+        }
+
         context.cancellation().throwIfCancelled();
         context.budget().consumeSteps(1);
-        RadioHttpRequest request = RadioHttpRequest.resource(servicePage)
+        RadioHttpRequest request = RadioHttpRequest.resource(input)
                 .withMaxRedirects(context.budget().remainingSteps());
         RadioHttpResponse response;
         try {
@@ -121,7 +149,7 @@ public final class BandcampRadioSourceResolver implements RadioSourceProgramReso
             }
             RadioHttpStatus.requireSuccess(response, "Bandcamp");
             String html = readHtml(response, context);
-            return parsePage(response.uri(), html, context);
+            return new PageData(response.uri(), pageJson(html));
         }
     }
 
@@ -155,8 +183,7 @@ public final class BandcampRadioSourceResolver implements RadioSourceProgramReso
                 "Bandcamp page exceeds the configured body limit", null);
     }
 
-    private static ParsedPage parsePage(URI pageUri, String html, RadioResolveContext context)
-            throws RadioSourceException {
+    private static JsonObject pageJson(String html) throws RadioSourceException {
         Matcher matcher = TRALBUM_DATA.matcher(html);
         if (!matcher.find()) {
             throw failure(RadioFailure.Code.UNSUPPORTED_AUDIO,
@@ -165,7 +192,15 @@ public final class BandcampRadioSourceResolver implements RadioSourceProgramReso
 
         try {
             String rawJson = StringEscapeUtils.unescapeHtml4(matcher.group(2));
-            JsonObject root = JsonParser.parseString(rawJson).getAsJsonObject();
+            return JsonParser.parseString(rawJson).getAsJsonObject();
+        } catch (JsonParseException | IllegalStateException exception) {
+            throw failure(RadioFailure.Code.UNSUPPORTED_AUDIO, "Bandcamp page contains invalid track data", exception);
+        }
+    }
+
+    private static ParsedPage parsePage(URI pageUri, JsonObject root, RadioResolveContext context)
+            throws RadioSourceException {
+        try {
             JsonObject current = requiredObject(root, "current");
             String type = requiredString(current, "type");
             if (!type.equals("track") && !type.equals("album")) {

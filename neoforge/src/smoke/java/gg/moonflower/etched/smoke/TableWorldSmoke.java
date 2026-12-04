@@ -67,7 +67,7 @@ final class TableWorldSmoke {
 
     enum Recording {
         LOCAL(8, ""), MP3(19, DiscHttpFixture.MP3_PATH), VORBIS(21, DiscHttpFixture.VORBIS_PATH),
-        WAV(23, DiscHttpFixture.WAV_PATH);
+        WAV(23, DiscHttpFixture.WAV_PATH), BANDCAMP(25, DiscHttpFixture.BANDCAMP_PATH);
 
         final int slot;
         final String path;
@@ -75,6 +75,10 @@ final class TableWorldSmoke {
         Recording(int slot, String path) {
             this.slot = slot;
             this.path = path;
+        }
+
+        String url() {
+            return (this == BANDCAMP ? DiscHttpFixture.bandcampBase : DiscHttpFixture.base) + path;
         }
     }
 
@@ -89,7 +93,7 @@ final class TableWorldSmoke {
         var result = inv.removeItemNoUpdate(slot);
         barrel.setItem(recording.slot, result);
         if (recording != Recording.LOCAL) {
-            var url = DiscHttpFixture.base + recording.path;
+            var url = recording.url();
             check(Etched.ETCHED_MUSIC_DISC.get().singleRemoteTrack(result).orElseThrow().url().equals(url), "saved URL");
             var reference = Items.PAPER.getDefaultInstance();
             reference.set(DataComponents.CUSTOM_NAME, Component.literal(url));
@@ -121,7 +125,9 @@ final class TableWorldSmoke {
         var disc = barrel.getItem(recording.slot);
         var track = Etched.ETCHED_MUSIC_DISC.get().singleRemoteTrack(disc).orElseThrow();
         check(reference != null && reference.getString().equals(track.url()) && track.url().endsWith(recording.path)
-                && track.artist().equals("Автор A") && track.title().getString().equals("Название A"), "restored " + recording + " recording");
+                && track.artist().equals(recording == Recording.BANDCAMP ? "A & B" : "Автор A")
+                && track.title().getString().equals(recording == Recording.BANDCAMP ? "Needle & Thread" : "Название A"),
+                "restored " + recording + " recording");
     }
 
     static final int EJECTED_MULTI_DISC_SLOT = 17;

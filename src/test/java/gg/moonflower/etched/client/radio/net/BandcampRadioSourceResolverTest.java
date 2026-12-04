@@ -57,6 +57,23 @@ class BandcampRadioSourceResolverTest {
     }
 
     @Test
+    void readsDiscMetadataWithoutOpeningAudioAndRejectsAlbumAsSingleTrack() throws Exception {
+        var single = response(TRACK, 200, html("""
+                {"artist":"A &amp; B","current":{"type":"track","title":"Needle &amp; Thread"}}
+                """));
+        var album = response(ALBUM, 200, albumHtml(FIRST_MEDIA, SECOND_MEDIA));
+        var router = new RequestRouter().add(TRACK, single).add(ALBUM, album);
+        var resolver = new BandcampRadioSourceResolver();
+        var context = context(router.transport(), limits());
+        assertEquals(new BandcampRadioSourceResolver.TrackMetadata("A & B", "Needle & Thread"),
+                resolver.readTrackMetadata(TRACK, context));
+        assertEquals(RadioFailure.Code.UNSUPPORTED_AUDIO,
+                assertThrows(RadioSourceException.class, () -> resolver.readTrackMetadata(ALBUM, context)).code());
+        assertTrue(single.disconnected);
+        assertTrue(album.disconnected);
+    }
+
+    @Test
     void parsesEscapedAlbumTracksInOrderAndOpensIndependentAudioResponses() throws Exception {
         TrackingConnection page = response(ALBUM, 200, albumHtml(FIRST_MEDIA, SECOND_MEDIA));
         TrackingConnection firstOpen = response(FIRST_MEDIA, 200, "ID3-first-open");

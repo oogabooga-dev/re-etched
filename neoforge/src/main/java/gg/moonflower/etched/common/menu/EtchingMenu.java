@@ -33,7 +33,7 @@ public class EtchingMenu extends AbstractContainerMenu {
     private String url;
     private String checkedUrl;
     private RadioCancellation check;
-    private boolean accepted;
+    private DiscUrlCheck.Result checked = DiscUrlCheck.Result.REJECTED;
     private long lastSoundTime;
 
     public EtchingMenu(int id, Inventory inventory) {
@@ -211,14 +211,14 @@ public class EtchingMenu extends AbstractContainerMenu {
             cancelCheck();
             if (remote != null) startCheck(remote);
         }
-        if (sound == null && (remote == null || !accepted)) return ItemStack.EMPTY;
+        if (sound == null && (remote == null || !checked.accepted())) return ItemStack.EMPTY;
 
         ItemStack output = Etched.ETCHED_MUSIC_DISC.toStack();
         TrackData[] tracks = Etched.ETCHED_MUSIC_DISC.get().getMusic(disc).filter(entries -> entries.length > 0).orElseGet(() -> new TrackData[]{TrackData.EMPTY});
         if (tracks.length == 1 && !label.isEmpty()) {
             tracks[0] = tracks[0].withArtist(SimpleMusicLabelItem.getAuthor(label)).withTitle(SimpleMusicLabelItem.getTitle(label));
         }
-        if (remote != null) tracks = new TrackData[]{tracks[0]};
+        if (remote != null) tracks = new TrackData[]{checked.track() != null ? checked.track() : tracks[0]};
         for (int i = 0; i < tracks.length; i++) {
             TrackData track = tracks[i];
             if (track.artist().equals(TrackData.EMPTY.artist())) {
@@ -246,10 +246,10 @@ public class EtchingMenu extends AbstractContainerMenu {
         checkedUrl = remote;
         var pending = new RadioCancellation();
         check = pending;
-        DiscUrlCheck.check(remote, pending).whenCompleteAsync((valid, failure) -> {
+        DiscUrlCheck.check(remote, pending).whenCompleteAsync((result, failure) -> {
             if (check != pending || player.containerMenu != this || !stillValid(player)) return;
-            accepted = failure == null && Boolean.TRUE.equals(valid);
-            if (!accepted) player.displayClientMessage(Component.translatable("screen.etched.etching_table.error.invalid_url"), true);
+            checked = failure == null ? result : DiscUrlCheck.Result.REJECTED;
+            if (!checked.accepted()) player.displayClientMessage(Component.translatable("screen.etched.etching_table.error.invalid_url"), true);
             setupResultSlot();
             broadcastChanges();
         }, player.getServer());
@@ -259,7 +259,7 @@ public class EtchingMenu extends AbstractContainerMenu {
         var previous = check;
         check = null;
         checkedUrl = null;
-        accepted = false;
+        checked = DiscUrlCheck.Result.REJECTED;
         if (previous != null) previous.cancel();
     }
 
