@@ -266,3 +266,23 @@ def stageTableReopenWorld = tasks.register('stageTableReopenWorld', Sync) {
     exclude 'session.lock'
 }
 tasks.named('runTableReopenSmoke') { dependsOn stageTableReopenWorld }
+
+tasks.register('runMultiplayerSmoke', Exec) {
+    dependsOn shadowJar, 'smokeClasses', 'prepareClientSmokeRun', 'prepareServerSmokeRun',
+            'writeClientSmokeLegacyClasspath', 'writeServerSmokeLegacyClasspath', 'downloadAssets'
+    doFirst {
+        def directory = layout.buildDirectory.dir('smoke/multiplayer').get().asFile
+        directory.mkdirs()
+        def spec = [jar: shadowJar.archiveFile.get().asFile.absolutePath,
+                    java: javaToolchains.launcherFor(java.toolchain).get().executablePath.asFile.absolutePath]
+        ['clientSmoke', 'serverSmoke'].each { name ->
+            def run = tasks.named('run' + name.capitalize()).get()
+            spec[name] = [main: run.mainClass.get(), classpath: run.classpathProvider.asPath,
+                          jvm: run.jvmArgs + run.jvmArgumentProviders.collectMany { it.asArguments().toList() },
+                          args: run.args + run.argumentProviders.collectMany { it.asArguments().toList() }]
+        }
+        def file = new File(directory, 'launch.json')
+        file.text = groovy.json.JsonOutput.toJson(spec)
+        commandLine 'python3', project.file('src/smoke/python/multiplayer.py'), file
+    }
+}

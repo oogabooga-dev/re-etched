@@ -38,7 +38,7 @@ public final class ClientAudioSmoke {
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) throws IOException {
         Minecraft client = Minecraft.getInstance();
-        if (Boolean.getBoolean("etched.smoke.tableClient") || finished || !(client.screen instanceof TitleScreen) || client.getOverlay() != null) return;
+        if (!MultiplayerSmoke.ROLE.isEmpty() || Boolean.getBoolean("etched.smoke.tableClient") || finished || !(client.screen instanceof TitleScreen) || client.getOverlay() != null) return;
         if (current == null) {
             if (!AlbumModelSmoke.checkPackReloads(client)) return;
             DiscModelSmoke.run(client);

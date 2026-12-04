@@ -33,7 +33,7 @@ public final class InstalledJarSmoke {
     }
 
     private static void serverStarted(ServerStartedEvent event) {
-        if (!event.getServer().isDedicatedServer()) return;
+        if (!event.getServer().isDedicatedServer() || !MultiplayerSmoke.ROLE.isEmpty()) return;
         try {
             if (Boolean.getBoolean("etched.smoke.tableReopen")) {
                 RadioWorldSmoke.checkSaved(event.getServer().overworld(), RadioWorldSmoke.SECOND);
