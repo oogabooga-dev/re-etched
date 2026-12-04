@@ -1,6 +1,10 @@
 package gg.moonflower.etched.common.block;
 
 import com.mojang.serialization.MapCodec;
+import gg.moonflower.etched.client.AlbumJukeboxPlayback;
+import gg.moonflower.etched.neoforge.Etched;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.RandomSource;
 import gg.moonflower.etched.common.blockentity.AlbumJukeboxBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -75,6 +79,15 @@ public final class AlbumJukeboxBlock extends BaseEntityBlock {
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
         return state.rotate(mirror.getRotation(state.getValue(FACING)));
+    }
+
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        if (Etched.SHOW_NOTES.get() && level.isEmptyBlock(pos.above())
+                && level.getBlockEntity(pos) instanceof AlbumJukeboxBlockEntity box && AlbumJukeboxPlayback.isPlaying(box)) {
+            level.addParticle(ParticleTypes.NOTE, pos.getX() + 0.5D, pos.getY() + 1.2D, pos.getZ() + 0.5D,
+                    random.nextInt(25) / 24D, 0, 0);
+        }
     }
 
     @Override

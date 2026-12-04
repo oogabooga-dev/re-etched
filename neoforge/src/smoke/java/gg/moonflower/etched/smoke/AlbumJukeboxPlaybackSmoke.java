@@ -79,11 +79,13 @@ public final class AlbumJukeboxPlaybackSmoke {
             }
             case LONG_TRACK -> {
                 if (observed.size() < 6) return false;
+                NoteParticleSmoke.check(game.level, POS, 1.2D, true);
                 mutate(game, level -> level.setBlockAndUpdate(POS.east(), Blocks.REDSTONE_BLOCK.defaultBlockState()));
                 step = Step.POWERED;
             }
             case POWERED -> {
                 if (!silent(game, 6)) return false;
+                NoteParticleSmoke.check(game.level, POS, 1.2D, false);
                 mutate(game, level -> level.removeBlock(POS.east(), false));
                 step = Step.RESUMED;
             }

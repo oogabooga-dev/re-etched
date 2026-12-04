@@ -124,6 +124,7 @@ public enum DirectRadioClientSmoke {
                         || sound.getY() != pos.getY() + 0.5 || sound.getZ() != pos.getZ() + 0.5) {
                     throw new AssertionError(name() + " channel did not belong to the placed radio");
                 }
+                if (this == ICY) NoteParticleSmoke.check(game.level, pos, 0.7D, true);
                 started = lastTick = System.nanoTime();
                 step = this == ICY ? Step.TITLES : Step.STALL;
             }
@@ -149,6 +150,7 @@ public enum DirectRadioClientSmoke {
             case POWERED -> {
                 if (radio.isConfiguredAndEnabled() || playback.isPlaying(key) || closed.get() != 1
                         || game.getSoundManager().isActive(sound)) return false;
+                if (this == ICY) NoteParticleSmoke.check(game.level, pos, 0.7D, false);
                 if (!radio.isManuallyEnabled()) throw new AssertionError("Redstone erased manual start");
                 worldChange = server.submit(() -> { level.removeBlock(pos.east(), false); });
                 step = Step.RESUMED;

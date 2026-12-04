@@ -1,6 +1,9 @@
 package gg.moonflower.etched.common.block;
 
 import com.mojang.serialization.MapCodec;
+import gg.moonflower.etched.common.radio.RadioClientBridge;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.RandomSource;
 import gg.moonflower.etched.common.blockentity.RadioBlockEntity;
 import net.minecraft.core.BlockPos;
 import gg.moonflower.etched.neoforge.Etched;
@@ -114,6 +117,15 @@ public final class RadioBlock extends BaseEntityBlock {
 
     @Override
     protected boolean isPathfindable(BlockState state, PathComputationType type) { return false; }
+
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        if (Etched.SHOW_NOTES.get() && level.isEmptyBlock(pos.above())
+                && RadioClientBridge.isPlaying(level, pos)) {
+            level.addParticle(ParticleTypes.NOTE, pos.getX() + 0.5D, pos.getY() + 0.7D, pos.getZ() + 0.5D,
+                    random.nextInt(25) / 24D, 0, 0);
+        }
+    }
 
     @Override
     protected RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }

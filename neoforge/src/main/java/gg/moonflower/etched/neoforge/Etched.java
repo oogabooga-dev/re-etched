@@ -144,6 +144,7 @@ public final class Etched {
     public static final ModConfigSpec.BooleanValue USE_BOOMBOX_MENU;
     public static final ModConfigSpec.BooleanValue USE_ALBUM_COVER_MENU;
     public static final ModConfigSpec.BooleanValue ALLOW_PRIVATE_ETCHING_HOSTS;
+    public static final ModConfigSpec.BooleanValue SHOW_NOTES;
     public static final ModConfigSpec.BooleanValue FORCE_STEREO;
     public static final ModConfigSpec.BooleanValue ALLOW_PRIVATE_NETWORK_STATIONS;
     private static final ModConfigSpec CLIENT_CONFIG;
@@ -166,6 +167,7 @@ public final class Etched {
 
         var client = new ModConfigSpec.Builder();
         client.push("Game Feel");
+        SHOW_NOTES = client.define("Display Note Particles", true);
         FORCE_STEREO = client.define("Force Stereo", false);
         client.pop();
         client.push("Radio");

@@ -56,6 +56,11 @@ public final class AlbumJukeboxPlayback {
         players.computeIfAbsent(box, AlbumJukeboxPlayback::new).inventoryChanged = true;
     }
 
+    public static boolean isPlaying(AlbumJukeboxBlockEntity box) {
+        var player = players.get(box);
+        return player != null && player.current != null && Minecraft.getInstance().getSoundManager().isActive(player.current);
+    }
+
     public static void soundReloaded() {
         players.values().forEach(player -> player.reset(Minecraft.getInstance()));
     }
