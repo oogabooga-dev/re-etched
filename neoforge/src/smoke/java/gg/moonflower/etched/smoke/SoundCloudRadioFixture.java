@@ -70,6 +70,10 @@ public final class SoundCloudRadioFixture {
 
     static void playDiscSet() throws IOException {
         discovery();
+        playKnownDiscSet();
+    }
+
+    static void playKnownDiscSet() throws IOException {
         String mp3 = rendition("/progressive", "mp3", "progressive", "audio/mpeg");
         String aac = rendition("/aac160", "aac_160k", "hls", "audio/mp4");
         discTrack(SINGLE_URL, mp3);

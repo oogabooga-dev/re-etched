@@ -25,7 +25,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 @EventBusSubscriber(modid = "etched_smoke", value = Dist.CLIENT)
 public final class TableClientSmoke {
-    private enum Step { RADIO, PROVIDERS, OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, REMOTE_INPUT, REMOTE_REJECT, REMOTE_REFILL, REMOTE_OPEN, REMOTE_PREVIEW, REMOTE_TAKE, REMOTE_INVENTORY, REMOTE_SAVE, COVER, JUKEBOX, ALBUM_PLAYBACK, ALBUM_CONTROLS, ALBUM_JUKEBOX, MINECART, PROVIDER_COVER, BOOMBOX, BOOMBOX_PLAYBACK, DISCONNECTED, DONE }
+    private enum Step { RADIO, PROVIDERS, OPEN, INSERT, TYPE, CLEAR, RETYPE, TAKE, CHECK_INVENTORY, SAVE, REMOTE_INPUT, REMOTE_REJECT, REMOTE_REFILL, REMOTE_OPEN, REMOTE_PREVIEW, REMOTE_TAKE, REMOTE_INVENTORY, REMOTE_SAVE, COVER, JUKEBOX, ALBUM_PLAYBACK, ALBUM_CONTROLS, ALBUM_JUKEBOX, MINECART, DEVICE_FORMATS, PROVIDER_COVER, BOOMBOX, BOOMBOX_PLAYBACK, DISCONNECTED, DONE }
     private static Step step = Step.RADIO;
     private static Recording recording = Recording.LOCAL;
     private static int ticks;
@@ -80,7 +80,11 @@ public final class TableClientSmoke {
             return;
         }
         if (step == Step.MINECART) {
-            if (MinecartClientSmoke.tick(game)) step = Step.PROVIDER_COVER;
+            if (MinecartClientSmoke.tick(game)) step = Step.DEVICE_FORMATS;
+            return;
+        }
+        if (step == Step.DEVICE_FORMATS) {
+            if (DeviceFormatsSmoke.tick(game)) step = Step.PROVIDER_COVER;
             return;
         }
         if (step == Step.PROVIDER_COVER) {

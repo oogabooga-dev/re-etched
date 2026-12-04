@@ -72,7 +72,10 @@ tasks.named('processSmokeResources') {
         include '*.m3u8', '*.mp4', '*.m4s'
         into 'audio/aac'
     }
-    from('../src/test/resources/gg/moonflower/etched/client/radio/audio/mono.mp3') { into 'audio' }
+    from('../src/test/resources/gg/moonflower/etched/client/radio/audio') {
+        include 'mono.mp3', 'stereo.ogg'
+        into 'audio'
+    }
 }
 
 neoForge {

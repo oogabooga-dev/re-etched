@@ -83,7 +83,7 @@ final class DiscHttpFixture {
                 jukeboxFinished = true;
                 prefixUntilClosed(listener, VORBIS_PATH, "audio/ogg", vorbisPrefix);
                 vorbisClosed = true;
-                prefixUntilClosed(listener, WAV_PATH, "audio/wav", wavPrefix());
+                prefixUntilClosed(listener, WAV_PATH, "audio/wav", Arrays.copyOf(wav(128_000), 65_536));
                 wavClosed = true;
                 bandcampPage(listener, BANDCAMP_PATH, "/current.mp3");
                 playUntilClosed(listener, "/current.mp3");
@@ -106,6 +106,17 @@ final class DiscHttpFixture {
                 albumPendingClosed = true;
                 playUntilClosed(listener);
                 albumPlayingClosed = true;
+
+                // Both devices receive the same sleeve made from the table's finished recordings.
+                for (int device = 0; device < 2; device++) {
+                    try (var ogg = Objects.requireNonNull(DiscHttpFixture.class.getResourceAsStream("/audio/stereo.ogg"))) {
+                        DirectRadioClientSmoke.serveResponse(listener, VORBIS_PATH, "200 OK", "audio/ogg", ogg.readAllBytes());
+                    }
+                    DirectRadioClientSmoke.serveResponse(listener, WAV_PATH, "200 OK", "audio/wav", wav(8_000));
+                    bandcampPage(listener, BANDCAMP_PATH, "/device.mp3");
+                    playFinite(listener, "/device.mp3");
+                    SoundCloudRadioFixture.playKnownDiscSet();
+                }
 
                 stallUntilClosed(listener, () -> boomboxPending = true);
                 boomboxPendingClosed = true;
@@ -159,9 +170,9 @@ final class DiscHttpFixture {
         }
     }
 
-    private static byte[] wavPrefix() throws IOException {
+    private static byte[] wav(int frames) throws IOException {
         int sampleRate = 8_000;
-        byte[] samples = new byte[sampleRate * 16];
+        byte[] samples = new byte[frames];
         for (int i = 0; i < samples.length; i++) {
             samples[i] = (byte) (128 + 32 * Math.sin(2 * Math.PI * 440 * i / sampleRate));
         }
@@ -170,8 +181,7 @@ final class DiscHttpFixture {
         try (var audio = new AudioInputStream(new ByteArrayInputStream(samples), format, samples.length)) {
             AudioSystem.write(audio, AudioFileFormat.Type.WAVE, out);
         }
-        // Keep the remaining PCM frames and socket open until the player ejects the disc.
-        return Arrays.copyOf(out.toByteArray(), 65_536);
+        return out.toByteArray();
     }
 
     private static void stallUntilClosed(ServerSocket listener, Runnable opened) throws IOException {
