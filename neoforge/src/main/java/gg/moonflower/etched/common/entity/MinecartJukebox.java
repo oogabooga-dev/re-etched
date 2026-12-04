@@ -31,33 +31,33 @@ import org.jetbrains.annotations.Nullable;
  */
 public class MinecartJukebox extends AbstractMinecart implements WorldlyContainer {
 
-    private static final EntityDataAccessor<Boolean> DATA_ID_HAS_RECORD = SynchedEntityData.defineId(MinecartJukebox.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<ItemStack> RECORD = SynchedEntityData.defineId(MinecartJukebox.class, EntityDataSerializers.ITEM_STACK);
+    private static final byte START = 70, REPLAY = 71, STOP = 72;
     private static final int[] SLOTS = {0};
 
-    private ItemStack record;
+    private boolean playbackRequested;
+    private boolean replacePlayback;
 
     public MinecartJukebox(EntityType<?> entityType, Level level) {
         super(entityType, level);
-        this.record = ItemStack.EMPTY;
     }
 
     public MinecartJukebox(Level level, double d, double e, double f) {
         super(Etched.JUKEBOX_CART_TYPE.get(), level, d, e, f);
-        this.record = ItemStack.EMPTY;
     }
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder data) {
         super.defineSynchedData(data);
-        data.define(DATA_ID_HAS_RECORD, false);
+        data.define(RECORD, ItemStack.EMPTY);
     }
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (this.entityData.get(DATA_ID_HAS_RECORD)) {
+        if (!isEmpty()) {
             if (!this.level().isClientSide()) {
-                ItemStack itemStack = this.record;
+                ItemStack itemStack = getItem(0);
                 if (!itemStack.isEmpty()) {
                     this.clearContent();
                     ItemEntity itemEntity = new ItemEntity(this.level(), this.getX(), this.getY() + 0.8, this.getZ(), itemStack.copy());
@@ -78,6 +78,36 @@ public class MinecartJukebox extends AbstractMinecart implements WorldlyContaine
     }
 
     @Override
+    public void activateMinecart(int x, int y, int z, boolean powered) {
+        if (!level().isClientSide && !isEmpty()) level().broadcastEntityEvent(this, REPLAY);
+    }
+
+    @Override
+    public void handleEntityEvent(byte event) {
+        if (event == START || event == REPLAY) {
+            playbackRequested = true;
+            if (event == START) replacePlayback = true;
+        } else if (event == STOP) {
+            playbackRequested = false;
+            replacePlayback = true;
+        } else {
+            super.handleEntityEvent(event);
+        }
+    }
+
+    public boolean takePlaybackRequest() {
+        if (!playbackRequested || isEmpty()) return false;
+        playbackRequested = false;
+        return true;
+    }
+
+    public boolean takeReplacement() {
+        boolean replace = replacePlayback;
+        replacePlayback = false;
+        return replace;
+    }
+
+    @Override
     public void remove(RemovalReason reason) {
         if (!this.level().isClientSide() && reason.shouldDestroy() && this.level().getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS)) {
             Containers.dropContents(this.level(), this, this);
@@ -88,22 +118,21 @@ public class MinecartJukebox extends AbstractMinecart implements WorldlyContaine
     @Override
     protected void addAdditionalSaveData(CompoundTag nbt) {
         super.addAdditionalSaveData(nbt);
-        nbt.putBoolean("HasRecord", this.entityData.get(DATA_ID_HAS_RECORD));
-        if (!this.record.isEmpty()) {
-            nbt.put("RecordItem", this.record.save(registryAccess()));
+        nbt.putBoolean("HasRecord", !isEmpty());
+        if (!isEmpty()) {
+            nbt.put("RecordItem", getItem(0).save(registryAccess()));
         }
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag nbt) {
         super.readAdditionalSaveData(nbt);
-        this.record = ItemStack.parseOptional(registryAccess(), nbt.getCompound("RecordItem"));
-        this.entityData.set(DATA_ID_HAS_RECORD, !record.isEmpty());
+        entityData.set(RECORD, ItemStack.parseOptional(registryAccess(), nbt.getCompound("RecordItem")));
     }
 
     @Override
     public BlockState getDefaultDisplayBlockState() {
-        return Blocks.JUKEBOX.defaultBlockState().setValue(JukeboxBlock.HAS_RECORD, this.entityData.get(DATA_ID_HAS_RECORD));
+        return Blocks.JUKEBOX.defaultBlockState().setValue(JukeboxBlock.HAS_RECORD, !isEmpty());
     }
 
     @Override
@@ -123,7 +152,7 @@ public class MinecartJukebox extends AbstractMinecart implements WorldlyContaine
 
     @Override
     public boolean canPlaceItemThroughFace(int index, ItemStack stack, @Nullable Direction direction) {
-        return index == 0 && record.isEmpty() && LocalRecordPlayback.tracksInSlot(stack, registryAccess()).findAny().isPresent();
+        return index == 0 && isEmpty() && LocalRecordPlayback.tracksInSlot(stack, registryAccess()).findAny().isPresent();
     }
 
     @Override
@@ -138,12 +167,12 @@ public class MinecartJukebox extends AbstractMinecart implements WorldlyContaine
 
     @Override
     public boolean isEmpty() {
-        return this.record.isEmpty();
+        return entityData.get(RECORD).isEmpty();
     }
 
     @Override
     public ItemStack getItem(int index) {
-        return index == 0 ? this.record : ItemStack.EMPTY;
+        return index == 0 ? entityData.get(RECORD) : ItemStack.EMPTY;
     }
 
     @Override
@@ -151,24 +180,22 @@ public class MinecartJukebox extends AbstractMinecart implements WorldlyContaine
         if (index != 0) {
             return ItemStack.EMPTY;
         }
-        ItemStack split = this.record.split(count);
-        this.setChanged();
-        if (this.record.isEmpty()) {
-            this.entityData.set(DATA_ID_HAS_RECORD, false);
-        }
+        var remaining = getItem(0).copy();
+        var split = remaining.split(count);
+        if (!split.isEmpty()) setItem(0, remaining);
         return split;
     }
 
     @Override
     public ItemStack removeItemNoUpdate(int index) {
-        return this.removeItem(index, this.record.getCount());
+        return this.removeItem(index, getItem(0).getCount());
     }
 
     @Override
     public void setItem(int index, ItemStack stack) {
         if (index == 0) {
-            this.record = stack.copyWithCount(Math.min(stack.getCount(), 1));
-            this.entityData.set(DATA_ID_HAS_RECORD, !this.record.isEmpty());
+            entityData.set(RECORD, stack.copyWithCount(1));
+            if (!level().isClientSide) level().broadcastEntityEvent(this, isEmpty() ? STOP : START);
         }
     }
 
@@ -179,7 +206,7 @@ public class MinecartJukebox extends AbstractMinecart implements WorldlyContaine
 
     @Override
     public void clearContent() {
-        if (!this.record.isEmpty()) {
+        if (!isEmpty()) {
             this.setItem(0, ItemStack.EMPTY);
         }
     }

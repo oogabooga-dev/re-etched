@@ -18,8 +18,11 @@ final class BoomboxStreamSound extends EntityBoundSoundInstance {
     private final RecordStreamLoader.Load load;
     private final RadioAudioStream audio;
 
-    BoomboxStreamSound(Entity owner, RecordStreamLoader.Load load, RadioAudioStream audio) {
+    private final int attenuation;
+
+    BoomboxStreamSound(Entity owner, RecordStreamLoader.Load load, RadioAudioStream audio, int attenuation) {
         super(LocalRecordPlayback.REMOTE_SOUND, SoundSource.RECORDS, 4F, 1F, owner, owner.getRandom().nextLong());
+        this.attenuation = attenuation;
         this.load = load;
         this.audio = audio;
     }
@@ -28,7 +31,7 @@ final class BoomboxStreamSound extends EntityBoundSoundInstance {
     public WeighedSoundEvents resolve(SoundManager manager) {
         var event = new WeighedSoundEvents(getLocation(), null);
         sound = new Sound(getLocation(), ConstantFloat.of(1F), ConstantFloat.of(1F), 1,
-                Sound.Type.FILE, true, false, 8);
+                Sound.Type.FILE, true, false, attenuation);
         event.addSound(sound);
         return event;
     }

@@ -14,8 +14,11 @@ import net.minecraft.util.valueproviders.ConstantFloat;
 import net.minecraft.world.entity.Entity;
 
 final class BoomboxRecordSound extends EntityBoundSoundInstance {
-    BoomboxRecordSound(SoundEvent event, Entity owner) {
+    private final int attenuation;
+
+    BoomboxRecordSound(SoundEvent event, Entity owner, int attenuation) {
         super(event, SoundSource.RECORDS, 4F, 1F, owner, owner.getRandom().nextLong());
+        this.attenuation = attenuation;
     }
 
     @Override
@@ -24,7 +27,7 @@ final class BoomboxRecordSound extends EntityBoundSoundInstance {
         if (resolved != null && sound != SoundManager.EMPTY_SOUND && sound != SoundManager.INTENTIONALLY_EMPTY_SOUND) {
             // Etched recordings use the pack's selected Ogg, streamed in mono with 4.x attenuation.
             sound = new Sound(sound.getLocation(), ConstantFloat.of(1F), ConstantFloat.of(1F), 1,
-                    Sound.Type.FILE, true, false, 8);
+                    Sound.Type.FILE, true, false, attenuation);
         }
         return resolved;
     }

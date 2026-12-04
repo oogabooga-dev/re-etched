@@ -3,6 +3,8 @@ package gg.moonflower.etched.client;
 import gg.moonflower.etched.client.radio.RecordStreamLoader;
 import gg.moonflower.etched.client.radio.stream.RadioAudioStream;
 import gg.moonflower.etched.common.item.BoomboxItem;
+import gg.moonflower.etched.common.entity.MinecartJukebox;
+import net.minecraft.core.particles.ParticleTypes;
 import gg.moonflower.etched.common.item.LocalRecordPlayback;
 import gg.moonflower.etched.common.item.LocalRecordPlayback.AlbumTrack;
 import gg.moonflower.etched.neoforge.Etched;
@@ -95,6 +97,10 @@ public final class BoomboxPlayback {
             return true;
         });
         for (var owner : game.level.entitiesForRendering()) {
+            if (owner instanceof MinecartJukebox cart) {
+                tickMinecart(game, cart);
+                continue;
+            }
             if (!(owner instanceof LivingEntity || owner instanceof ItemEntity) || !owner.isAlive()) continue;
             var contents = selected(game, owner);
             var player = players.get(owner);
@@ -108,18 +114,56 @@ public final class BoomboxPlayback {
                 player = new BoomboxPlayback(game, contents);
                 players.put(owner, player);
                 if (!player.tracks.isEmpty()) player.play(game, owner);
-            } else if (player.load != null) {
-                player.tickRemote(game, owner);
-            } else if (player.current != null && !game.getSoundManager().isActive(player.current)) {
-                player.advance(game, owner);
+            } else {
+                player.tickTrack(game, owner);
             }
         }
     }
 
+    private static void tickMinecart(Minecraft game, MinecartJukebox cart) {
+        var player = players.get(cart);
+        boolean replace = cart.takeReplacement();
+        if (player != null && (replace || cart.isEmpty())) {
+            player.stop(game);
+            players.remove(cart);
+            player = null;
+        }
+        boolean requested = cart.takePlaybackRequest();
+        if (player != null) {
+            player.tickTrack(game, cart);
+            if (player.current == null && player.load == null) {
+                players.remove(cart);
+                player = null;
+            }
+        }
+        if (player == null && requested) {
+            player = new BoomboxPlayback(game, ItemContainerContents.fromItems(List.of(cart.getItem(0))));
+            if (!player.tracks.isEmpty()) {
+                players.put(cart, player);
+                player.play(game, cart);
+            }
+        }
+        if (player != null && player.current != null && Etched.SHOW_NOTES.get()
+                && cart.getRandom().nextInt(6) == 0 && game.getSoundManager().isActive(player.current)) {
+            game.level.addParticle(ParticleTypes.NOTE, cart.getX(), cart.getY() + 1.2, cart.getZ(),
+                    cart.getRandom().nextInt(25) / 24D, 0, 0);
+        }
+    }
+
+    private void tickTrack(Minecraft game, Entity owner) {
+        if (load != null) tickRemote(game, owner);
+        else if (current != null && !game.getSoundManager().isActive(current)) advance(game, owner);
+    }
+
     private void advance(Minecraft game, Entity owner) {
         current = null;
+        if (owner instanceof MinecartJukebox && track + 1 == tracks.size()) return;
         track = (track + 1) % tracks.size();
         play(game, owner);
+    }
+
+    private static int attenuation(Entity owner) {
+        return owner instanceof MinecartJukebox ? 16 : 8;
     }
 
     private void play(Minecraft game, Entity owner) {
@@ -131,7 +175,7 @@ public final class BoomboxPlayback {
         var song = entry.song();
         var event = song.soundEvent().value();
         current = nativeDisc ? new EntityBoundSoundInstance(event, SoundSource.RECORDS, 4F, 1F, owner, owner.getRandom().nextLong())
-                : new BoomboxRecordSound(event, owner);
+                : new BoomboxRecordSound(event, owner, attenuation(owner));
         game.getSoundManager().play(current);
         if (!game.getSoundManager().isActive(current)) {
             current = null;
@@ -152,7 +196,7 @@ public final class BoomboxPlayback {
         // All selection and ownership changes are applied on this tick before handing audio to the engine.
         var audio = ready.join();
         if (current == null) {
-            current = new BoomboxStreamSound(owner, load, audio);
+            current = new BoomboxStreamSound(owner, load, audio, attenuation(owner));
             game.getSoundManager().play(current);
             if (!game.getSoundManager().isActive(current)) {
                 stop(game);
