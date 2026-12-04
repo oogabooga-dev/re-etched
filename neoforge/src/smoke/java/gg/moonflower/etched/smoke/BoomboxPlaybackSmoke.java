@@ -33,10 +33,14 @@ public final class BoomboxPlaybackSmoke {
     private static final String THIRTEEN = "minecraft:music_disc.13";
     private static final String MP3 = "etched:record_stream";
     private static final List<String> expected = List.of(CAT, THIRTEEN, TableWorldSmoke.INTRO, TableWorldSmoke.OUTRO,
-            TableWorldSmoke.INTRO, CAT, CAT, CAT, CAT, MP3, MP3, MP3, MP3, MP3);
+            TableWorldSmoke.INTRO, CAT, CAT, CAT, CAT, MP3, MP3, MP3, MP3, MP3,
+            MP3, TableWorldSmoke.INTRO, TableWorldSmoke.OUTRO, MP3, MP3);
+    // After the standalone-disc scenarios, the mixed cover plays MP3, Intro, Outro, then loops to MP3.
+    private static final int MIXED_REPEAT = expected.size() - 2;
     private static final List<SoundInstance> starts = new CopyOnWriteArrayList<>();
     private enum Step { PREPARE, HAND, MOVED, OFF_HAND, ALBUM_LOOP, REPLACED, BAG, DROP, MOVING_DROP, PICKUP, PAUSED, RESUMED, REMOTE_PENDING, CANCELLED,
-        FAILED, RETRY_PAUSED, FINITE, REMOTE_OFF_HAND, REMOTE_MOVED }
+        FAILED, RETRY_PAUSED, FINITE, REMOTE_OFF_HAND, REMOTE_MOVED, MIXED_LOOP, MIXED_OFF_HAND, MIXED_BAG,
+        MIXED_HAND, MIXED_PAUSED, MIXED_PENDING_PAUSE, MIXED_CANCELLED, MIXED_PENDING_REPLACE, REPLACEMENT }
     private static Step step = Step.PREPARE;
     private static CompletableFuture<Void> pending;
     private static volatile boolean observing;
@@ -186,6 +190,62 @@ public final class BoomboxPlaybackSmoke {
                     step = Step.REMOTE_PENDING;
                     break;
                 }
+                mutate(game, owner -> {
+                    var cover = Etched.ALBUM_COVER.toStack();
+                    AlbumCoverItem.setRecords(cover, List.of(remoteDisc(owner), TableWorldSmoke.multiTrackDisc(owner.serverLevel(), false)));
+                    BoomboxItem.setRecord(owner.getMainHandItem(), cover);
+                });
+                step = Step.MIXED_LOOP;
+            }
+            case MIXED_LOOP -> {
+                if (!at(game, MIXED_REPEAT, game.player)) return false;
+                mutate(game, owner -> {
+                    var inv = owner.getInventory();
+                    owner.setItemInHand(InteractionHand.OFF_HAND, inv.removeItemNoUpdate(inv.selected));
+                });
+                step = Step.MIXED_OFF_HAND;
+            }
+            case MIXED_OFF_HAND -> {
+                if (!game.player.getMainHandItem().isEmpty() || !at(game, MIXED_REPEAT, game.player)) return false;
+                mutate(game, owner -> {
+                    owner.getInventory().setItem(30, owner.getOffhandItem());
+                    owner.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                });
+                step = Step.MIXED_BAG;
+            }
+            case MIXED_BAG -> {
+                if (!game.player.getOffhandItem().isEmpty() || ticks < 25 || !at(game, MIXED_REPEAT, game.player)) return false;
+                mutate(game, owner -> owner.setItemInHand(InteractionHand.MAIN_HAND, owner.getInventory().removeItemNoUpdate(30)));
+                step = Step.MIXED_HAND;
+            }
+            case MIXED_HAND -> {
+                if (game.player.getMainHandItem().isEmpty() || !at(game, MIXED_REPEAT, game.player)) return false;
+                mutate(game, BoomboxPlaybackSmoke::toggleMain);
+                step = Step.MIXED_PAUSED;
+            }
+            case MIXED_PAUSED -> {
+                if (!Mp3DiscFixture.mixedBoxPlayingClosed || !BoomboxItem.isPaused(game.player.getMainHandItem())
+                        || game.getSoundManager().isActive(starts.get(MIXED_REPEAT))) return false;
+                mutate(game, BoomboxPlaybackSmoke::toggleMain);
+                step = Step.MIXED_PENDING_PAUSE;
+            }
+            case MIXED_PENDING_PAUSE -> {
+                if (!Mp3DiscFixture.mixedBoxPendingPause) return false;
+                mutate(game, BoomboxPlaybackSmoke::toggleMain);
+                step = Step.MIXED_CANCELLED;
+            }
+            case MIXED_CANCELLED -> {
+                if (!Mp3DiscFixture.mixedBoxPauseClosed || !BoomboxItem.isPaused(game.player.getMainHandItem())) return false;
+                mutate(game, BoomboxPlaybackSmoke::toggleMain);
+                step = Step.MIXED_PENDING_REPLACE;
+            }
+            case MIXED_PENDING_REPLACE -> {
+                if (!Mp3DiscFixture.mixedBoxPendingReplace) return false;
+                mutate(game, owner -> BoomboxItem.setRecord(owner.getMainHandItem(), remoteDisc(owner)));
+                step = Step.REPLACEMENT;
+            }
+            case REPLACEMENT -> {
+                if (!Mp3DiscFixture.mixedBoxReplaceClosed || !at(game, MIXED_REPEAT + 1, game.player)) return false;
                 observing = false;
                 game.level.disconnect();
                 game.disconnect();

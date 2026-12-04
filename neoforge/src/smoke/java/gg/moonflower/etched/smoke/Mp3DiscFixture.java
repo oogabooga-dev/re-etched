@@ -27,6 +27,11 @@ final class Mp3DiscFixture {
     static volatile boolean albumPlayingClosed;
     static volatile boolean boomboxPending;
     static volatile boolean boomboxPendingClosed;
+    static volatile boolean mixedBoxPlayingClosed;
+    static volatile boolean mixedBoxPendingPause;
+    static volatile boolean mixedBoxPauseClosed;
+    static volatile boolean mixedBoxPendingReplace;
+    static volatile boolean mixedBoxReplaceClosed;
     private static CompletableFuture<Void> requests;
     static String base;
 
@@ -74,7 +79,16 @@ final class Mp3DiscFixture {
                 playUntilClosed(listener); // Carried until dropped.
                 playUntilClosed(listener); // Dropped until picked up.
                 playUntilClosed(listener); // Picked up until paused.
-                playUntilClosed(listener); // Resumed until world exit.
+                playUntilClosed(listener); // Resumed until the mixed cover replaces the disc.
+
+                playFinite(listener); // MP3 followed by both local tracks inside the cover.
+                playUntilClosed(listener); // Second lap, carried through both hands and inventory.
+                mixedBoxPlayingClosed = true;
+                stallUntilClosed(listener, () -> mixedBoxPendingPause = true);
+                mixedBoxPauseClosed = true;
+                stallUntilClosed(listener, () -> mixedBoxPendingReplace = true);
+                mixedBoxReplaceClosed = true;
+                playUntilClosed(listener); // Replacement disc until world exit.
             } catch (IOException failure) {
                 throw new UncheckedIOException(failure);
             }

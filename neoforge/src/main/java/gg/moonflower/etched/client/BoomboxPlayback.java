@@ -1,19 +1,18 @@
 package gg.moonflower.etched.client;
 
-import gg.moonflower.etched.api.record.TrackData;
 import gg.moonflower.etched.client.radio.RecordStreamLoader;
 import gg.moonflower.etched.client.radio.stream.RadioAudioStream;
 import gg.moonflower.etched.common.item.BoomboxItem;
-import gg.moonflower.etched.common.item.EtchedMusicDiscItem;
-import gg.moonflower.etched.neoforge.Etched;
-import net.minecraft.network.chat.Component;
 import gg.moonflower.etched.common.item.LocalRecordPlayback;
+import gg.moonflower.etched.common.item.LocalRecordPlayback.AlbumTrack;
+import gg.moonflower.etched.neoforge.Etched;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.EntityBoundSoundInstance;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -21,7 +20,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.JukeboxSong;
 import net.minecraft.world.item.component.ItemContainerContents;
 import org.jetbrains.annotations.Nullable;
 import net.neoforged.api.distmarker.Dist;
@@ -35,9 +33,8 @@ public final class BoomboxPlayback {
     private static final Map<Entity, BoomboxPlayback> players = new HashMap<>();
 
     private final ItemContainerContents contents;
-    private final List<JukeboxSong> songs;
+    private final List<AlbumTrack> tracks;
     private final boolean nativeDisc;
-    @Nullable private final TrackData remote;
     private RecordStreamLoader.Load load;
     private EntityBoundSoundInstance current;
     private int track;
@@ -46,10 +43,9 @@ public final class BoomboxPlayback {
         this.contents = contents;
         var record = contents.copyOne();
         nativeDisc = record.has(DataComponents.JUKEBOX_PLAYABLE);
-        remote = !nativeDisc && record.getItem() instanceof EtchedMusicDiscItem disc
-                ? disc.singleRemoteTrack(record).orElse(null) : null;
-        songs = LocalRecordPlayback.albumSongs(record, game.level.registryAccess()).filter(song -> {
-            var sounds = game.getSoundManager().getSoundEvent(song.soundEvent().value().getLocation());
+        tracks = LocalRecordPlayback.tracksInSlot(record, game.level.registryAccess()).filter(candidate -> {
+            if (candidate.remoteUrl().isPresent()) return true;
+            var sounds = game.getSoundManager().getSoundEvent(candidate.song().soundEvent().value().getLocation());
             return sounds != null && sounds.getWeight() > 0;
         }).toList();
     }
@@ -111,19 +107,28 @@ public final class BoomboxPlayback {
             if (player == null) {
                 player = new BoomboxPlayback(game, contents);
                 players.put(owner, player);
-                if (player.remote != null) player.openRemote(game, owner);
-                else if (!player.songs.isEmpty()) player.play(game, owner);
-            } else if (player.remote != null) {
+                if (!player.tracks.isEmpty()) player.play(game, owner);
+            } else if (player.load != null) {
                 player.tickRemote(game, owner);
             } else if (player.current != null && !game.getSoundManager().isActive(player.current)) {
-                player.track = (player.track + 1) % player.songs.size();
-                player.play(game, owner);
+                player.advance(game, owner);
             }
         }
     }
 
+    private void advance(Minecraft game, Entity owner) {
+        current = null;
+        track = (track + 1) % tracks.size();
+        play(game, owner);
+    }
+
     private void play(Minecraft game, Entity owner) {
-        var song = songs.get(track);
+        var entry = tracks.get(track);
+        if (entry.remoteUrl().isPresent()) {
+            load = RecordStreamLoader.getInstance().open(entry.remoteUrl().get(), owner == game.player || Etched.FORCE_STEREO.get());
+            return;
+        }
+        var song = entry.song();
         var event = song.soundEvent().value();
         current = nativeDisc ? new EntityBoundSoundInstance(event, SoundSource.RECORDS, 4F, 1F, owner, owner.getRandom().nextLong())
                 : new BoomboxRecordSound(event, owner);
@@ -135,12 +140,7 @@ public final class BoomboxPlayback {
         }
     }
 
-    private void openRemote(Minecraft game, Entity owner) {
-        load = RecordStreamLoader.getInstance().open(remote.url(), owner == game.player || Etched.FORCE_STEREO.get());
-    }
-
     private void tickRemote(Minecraft game, Entity owner) {
-        if (load == null) return;
         var ready = load.stream();
         if (!ready.isDone()) return;
         if (ready.isCompletedExceptionally()) {
@@ -157,18 +157,18 @@ public final class BoomboxPlayback {
             if (!game.getSoundManager().isActive(current)) {
                 stop(game);
             } else if (game.player != null && game.player.distanceToSqr(owner) <= 4096) {
-                game.gui.setNowPlaying(remote.getDisplayName());
+                game.gui.setNowPlaying(tracks.get(track).song().description());
             }
         } else if (!game.getSoundManager().isActive(current)) {
             var end = audio.termination().toCompletableFuture().getNow(null);
             stop(game);
-            if (end != null && end.state() == RadioAudioStream.TerminalState.EOF) openRemote(game, owner);
+            if (end != null && end.state() == RadioAudioStream.TerminalState.EOF) advance(game, owner);
             if (end != null && end.state() == RadioAudioStream.TerminalState.FAILED) showFailure(game);
         }
     }
 
     private void showFailure(Minecraft game) {
-        game.gui.setOverlayMessage(Component.translatable("record.etched.downloadFail", remote.getDisplayName()), true);
+        game.gui.setOverlayMessage(Component.translatable("record.etched.downloadFail", tracks.get(track).song().description()), true);
     }
 
     private void stop(Minecraft game) {
