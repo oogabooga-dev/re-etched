@@ -7,6 +7,11 @@ import gg.moonflower.etched.neoforge.Etched;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -32,13 +37,14 @@ public final class RadioBlock extends BaseEntityBlock {
     public static final MapCodec<RadioBlock> CODEC = simpleCodec(RadioBlock::new);
     public static final IntegerProperty ROTATION = BlockStateProperties.ROTATION_16;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
+    public static final BooleanProperty PORTAL = BooleanProperty.create("portal");
     private static final VoxelShape X_SHAPE = Block.box(5, 0, 2, 11, 8, 14);
     private static final VoxelShape Z_SHAPE = Block.box(2, 0, 5, 14, 8, 11);
     private static final VoxelShape ROTATED_SHAPE = Block.box(3, 0, 3, 13, 8, 13);
 
     public RadioBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(ROTATION, 0).setValue(POWERED, false));
+        registerDefaultState(stateDefinition.any().setValue(ROTATION, 0).setValue(POWERED, false).setValue(PORTAL, false));
     }
 
     @Override
@@ -46,7 +52,23 @@ public final class RadioBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(ROTATION, POWERED);
+        builder.add(ROTATION, POWERED, PORTAL);
+    }
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!stack.is(Items.CAKE) || state.getValue(PORTAL)) return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        if (!level.isClientSide) {
+            stack.consume(1, player);
+            level.setBlock(pos, state.setValue(PORTAL, true), Block.UPDATE_ALL);
+        }
+        return ItemInteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+        return state.getValue(PORTAL) ? Etched.PORTAL_RADIO_ITEM.toStack() : Etched.RADIO_ITEM.toStack();
     }
 
     @Override

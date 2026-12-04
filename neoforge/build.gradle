@@ -17,6 +17,7 @@ for (name in ['RadioAudioStream', 'AbstractRadioAudioStream', 'RadioMp3AudioStre
               'RadioAacAudioStream', 'RadioMonoAudioStream', 'RadioWaveAudioStream', 'RadioStreamPipeline']) {
     sharedSources.include streamPackage + name + '.java'
 }
+sharedSources.include 'gg/moonflower/etched/common/item/PortalRadioItem.java'
 sharedSources.include 'gg/moonflower/etched/api/sound/stream/MonoWrapper.java', 'gg/moonflower/etched/api/util/WaveDataReader.java'
 sharedSources.include 'gg/moonflower/etched/common/blockentity/RadioControlState.java',
         'gg/moonflower/etched/common/radio/RadioConfiguration.java',
@@ -158,6 +159,8 @@ processResources {
         include 'textures/item/music_label_top.png', 'textures/item/music_label_bottom.png'
         include 'textures/gui/edit_music_label.png', 'textures/gui/label.png'
         include 'textures/gui/radio_background.png', 'textures/gui/radio_url_active.png'
+        include 'blockstates/radio.json', 'models/block/portal_radio*.json', 'textures/block/portal_radio*.png',
+                'models/item/portal_radio.json', 'textures/item/portal_radio.png'
         include 'models/block/radio*.json', 'models/item/radio.json', 'textures/block/radio*.png', 'textures/item/radio.png'
         include 'blockstates/album_jukebox.json', 'models/block/album_jukebox*.json', 'models/item/album_jukebox.json', 'textures/block/album_jukebox*.png'
         include 'blockstates/etching_table.json', 'models/block/etching_table.json', 'models/item/etching_table.json'

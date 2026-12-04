@@ -44,10 +44,12 @@ final class RadioClientSmoke {
                 for (var state : Etched.RADIO.get().getStateDefinition().getPossibleStates()) {
                     var model = game.getBlockRenderer().getBlockModel(state);
                     var quads = model.getQuads(state, null, RandomSource.create(0));
-                    if (quads.isEmpty() || quads.stream().anyMatch(q -> !q.getSprite().contents().name().toString().equals("etched:block/radio"))) {
+                    String texture = state.getValue(RadioBlock.PORTAL) ? "etched:block/portal_radio" : "etched:block/radio";
+                    if (quads.isEmpty() || quads.stream().anyMatch(q -> !q.getSprite().contents().name().toString().equals(texture))) {
                         throw new AssertionError("Radio model missing for rotation " + state.getValue(RadioBlock.ROTATION));
                     }
                 }
+                DiscModelSmoke.checkLayers(game, Etched.PORTAL_RADIO_ITEM.toStack(), Map.of(0, "etched:item/portal_radio"));
                 DiscModelSmoke.checkLayers(game, Etched.RADIO_ITEM.toStack(), Map.of(0, "etched:item/radio"));
                 update = server.submit(() -> RadioWorldSmoke.radio(server.overworld(), pos).clearContent());
                 step = Step.CLEAR;

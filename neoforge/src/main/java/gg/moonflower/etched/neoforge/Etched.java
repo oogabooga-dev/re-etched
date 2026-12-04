@@ -3,6 +3,10 @@ package gg.moonflower.etched.neoforge;
 import gg.moonflower.etched.common.item.AlbumCoverItem;
 import gg.moonflower.etched.common.item.BlankMusicDiscItem;
 import gg.moonflower.etched.common.item.BoomboxItem;
+import gg.moonflower.etched.common.item.PortalRadioItem;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.Unit;
 import gg.moonflower.etched.common.block.EtchingTableBlock;
@@ -75,6 +79,8 @@ public final class Etched {
     public static final DeferredBlock<RadioBlock> RADIO = BLOCKS.register("radio",
             () -> new RadioBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.JUKEBOX).noOcclusion()));
     public static final DeferredItem<BlockItem> RADIO_ITEM = ITEMS.registerSimpleBlockItem(RADIO);
+    public static final DeferredItem<PortalRadioItem> PORTAL_RADIO_ITEM =
+            ITEMS.registerItem("portal_radio", properties -> new PortalRadioItem(RADIO.get(), properties));
     public static final Supplier<BlockEntityType<RadioBlockEntity>> RADIO_BE = BLOCK_ENTITIES.register("radio",
             () -> BlockEntityType.Builder.of(RadioBlockEntity::new, RADIO.get()).build(null));
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, "etched");
@@ -180,6 +186,7 @@ public final class Etched {
         bus.addListener(Etched::commonSetup);
         bus.addListener(Etched::creativeTab);
         NeoForge.EVENT_BUS.addListener(Etched::onGrindstoneChange);
+        NeoForge.EVENT_BUS.addListener(Etched::onRadioTravel);
     }
 
     private static void onGrindstoneChange(GrindstoneEvent.OnPlaceItem event) {
@@ -199,6 +206,13 @@ public final class Etched {
             CauldronInteraction.WATER.map().put(BLANK_MUSIC_DISC.get(), CauldronInteraction.DYED_ITEM);
             CauldronInteraction.WATER.map().put(MUSIC_LABEL.get(), CauldronInteraction.DYED_ITEM);
         });
+    }
+
+    private static void onRadioTravel(EntityTravelToDimensionEvent event) {
+        if (event.getDimension() == Level.NETHER && event.getEntity() instanceof ItemEntity item
+                && item.getItem().is(RADIO_ITEM.get())) {
+            item.setItem(item.getItem().transmuteCopy(PORTAL_RADIO_ITEM.get()));
+        }
     }
 
     private static void creativeTab(BuildCreativeModeTabContentsEvent event) {
