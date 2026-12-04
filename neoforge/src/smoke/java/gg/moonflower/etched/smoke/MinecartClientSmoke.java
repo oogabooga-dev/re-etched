@@ -84,6 +84,7 @@ public final class MinecartClientSmoke {
             case EJECT -> {
                 var sound = starts.getLast();
                 if (!game.getSoundManager().isActive(sound) || Math.abs(sound.getX() - (POS.getX() + 3.5)) > 0.1) return false;
+                PartyParrotSmoke.minecart(game.level, sound.getX(), sound.getY(), sound.getZ(), true);
                 if (starts.stream().filter(s -> s.getLocation().getPath().equals("music_disc.cat")).count() != 1)
                     throw new AssertionError("Activator interrupted an active track");
                 change = server.submit(() -> cart(level).clearContent());
@@ -91,6 +92,7 @@ public final class MinecartClientSmoke {
             }
             case STOPPED -> {
                 if (starts.stream().anyMatch(game.getSoundManager()::isActive)) return false;
+                PartyParrotSmoke.minecart(game.level, POS.getX() + 3.5, POS.getY(), POS.getZ() + 0.5, false);
                 server.execute(() -> cart(level).discard());
                 return true;
             }

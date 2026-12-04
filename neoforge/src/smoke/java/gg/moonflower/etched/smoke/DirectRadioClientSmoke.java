@@ -124,7 +124,10 @@ public enum DirectRadioClientSmoke {
                         || sound.getY() != pos.getY() + 0.5 || sound.getZ() != pos.getZ() + 0.5) {
                     throw new AssertionError(name() + " channel did not belong to the placed radio");
                 }
-                if (this == ICY) NoteParticleSmoke.check(game.level, pos, 0.7D, true);
+                if (this == ICY) {
+                    NoteParticleSmoke.check(game.level, pos, 0.7D, true);
+                    PartyParrotSmoke.block(game.level, pos);
+                }
                 started = lastTick = System.nanoTime();
                 step = this == ICY ? Step.TITLES : Step.STALL;
             }

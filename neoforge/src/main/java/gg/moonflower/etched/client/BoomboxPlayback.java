@@ -64,6 +64,20 @@ public final class BoomboxPlayback {
         return null;
     }
 
+    public static boolean isPlayingNear(Entity listener) {
+        var bounds = listener.getBoundingBox().inflate(3.45);
+        var game = Minecraft.getInstance();
+        for (var entry : players.entrySet()) {
+            var owner = entry.getKey();
+            var sound = entry.getValue().current;
+            if (owner == listener || owner.level() != listener.level() || !owner.isAlive() || owner.isSpectator()
+                    || sound == null || !owner.getBoundingBox().intersects(bounds)) continue;
+            if (owner == game.player && playingHand(game.player) == null) continue;
+            if (game.getSoundManager().isActive(sound)) return true;
+        }
+        return false;
+    }
+
     private static ItemContainerContents selected(Minecraft game, Entity entity) {
         if (entity instanceof ItemEntity item) return contents(item.getItem());
         if (entity instanceof LivingEntity living) {
