@@ -32,6 +32,16 @@ changelog together, run `python3 neoforge/scripts/release_preview.py` (Python 3.
 after the server check. The preview prints the proposed port tag locally.
 The Forge installation, migration and compatibility details below apply to 1.20.1.
 
+### Publishing a NeoForge beta
+
+Push the port branch, then stage a **draft GitHub prerelease** for the tag printed
+by the preview. Attach the exact server-tested JAR, use the matching section of
+`neoforge/CHANGELOG.md` as its notes, and select the port commit as the target.
+Once the JAR has finished uploading, push an annotated tag at that commit with
+a `SHA256: <digest>` trailer containing the preview's checksum. The NeoForge
+workflow verifies that checksum, uploads the JAR as a Beta file to the Re-Etched
+CurseForge project, then publishes the GitHub prerelease.
+
 ## Development Lines
 
 The `4.x` branch is the maintenance and Etched 3.0.4 compatibility line. It

@@ -1,0 +1,93 @@
+name: Publish NeoForge 1.21.1 beta
+
+on:
+  push:
+    tags: [neo-1.21.1-*]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neoforge-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish-curseforge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # GitHub requires push access to read draft release assets.
+    outputs:
+      release_id: ${{ steps.inputs.outputs.release_id }}
+      file_id: ${{ steps.upload.outputs.file_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the tag and download the accepted JAR from its draft prerelease
+        id: inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^mod_version=//p' neoforge/gradle.properties)
+          test "$GITHUB_REF_NAME" = "neo-1.21.1-$version"
+          test "$(git cat-file -t "$GITHUB_REF")" = tag
+          git merge-base --is-ancestor HEAD origin/4.x-neoforge-1.21.1
+          checksum=$(git for-each-ref --format='%(trailers:key=SHA256,valueonly)' "$GITHUB_REF" | xargs)
+          [[ "$checksum" =~ ^[0-9a-f]{64}$ ]]
+          jar="re-etched-neoforge-1.21.1-$version.jar"
+
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --slurp |
+            jq -e --arg tag "$GITHUB_REF_NAME" 'add | map(select(.tag_name == $tag and .draft and .prerelease)) | select(length == 1) | first' > draft.json
+          asset=$(jq -er --arg jar "$jar" '[.assets[] | select(.name == $jar and .state == "uploaded")] | select(length == 1) | first.id' draft.json)
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$jar"
+          printf '%s  %s\n' "$checksum" "$jar" | sha256sum --check
+          awk -v header="## $version" '/^## / { if (section) exit; section = ($0 == header) } section {print}' neoforge/CHANGELOG.md > changelog.md
+          test -s changelog.md
+          echo "release_id=$(jq -er .id draft.json)" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "jar=$jar" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the main NeoForge beta file to the Re-Etched project
+        id: upload
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          VERSION: ${{ steps.inputs.outputs.version }}
+          JAR: ${{ steps.inputs.outputs.jar }}
+        run: |
+          set -euo pipefail
+          test -n "$CURSEFORGE_TOKEN"
+          api=https://minecraft.curseforge.com/api
+          auth=(-H "X-Api-Token: $CURSEFORGE_TOKEN")
+          curl --silent --show-error --fail "${auth[@]}" "$api/game/versions" > versions.json
+          jq -en --slurpfile versions versions.json --rawfile notes changelog.md --arg version "$VERSION" '
+            def id_for($name): [$versions[0][] | select(.name == $name) | .id]
+              | if length == 1 then first else error("Expected one CurseForge version named " + $name) end;
+            {displayName: ("Re-Etched " + $version + " — NeoForge 1.21.1"), releaseType: "beta",
+             gameVersions: (["1.21.1", "NeoForge", "Java 21", "Client", "Server"] | map(id_for(.))),
+             changelogType: "markdown", changelog: $notes}' > metadata.json
+          # Never automatically retry a POST with an ambiguous upload result.
+          curl --silent --show-error --fail-with-body "${auth[@]}" \
+            -F 'metadata=<metadata.json' -F "file=@$JAR;type=application/java-archive" \
+            "$api/projects/1740768/upload-file" -o upload.json
+          file_id=$(jq -er '.id | select(type == "number" and . > 0)' upload.json)
+          echo "file_id=$file_id" >> "$GITHUB_OUTPUT"
+          echo "CurseForge beta: https://www.curseforge.com/minecraft/mc-mods/re-etched/files/$file_id" >> "$GITHUB_STEP_SUMMARY"
+          echo "CurseForge file ID: $file_id"
+
+  publish-github:
+    needs: publish-curseforge
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the verified draft as a GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.publish-curseforge.outputs.release_id }}
+        run: |
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+            -F draft=false -F prerelease=true -f make_latest=false --jq .html_url
