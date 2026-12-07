@@ -1,5 +1,9 @@
 # Re-Etched for NeoForge
 
+## 4.3.1-beta.3
+
+- Jukeboxes, album jukeboxes, boomboxes and radios now tell you when SoundCloud offers only protected streams for a track and suggest choosing another recording. Tracks with a supported MP3 or AAC stream still play normally.
+
 ## 4.3.1-beta.2
 
 - Re-Etched 4.3.1 now supports NeoForge 21.1.265 and newer 21.1 builds on Minecraft 1.21.1.
