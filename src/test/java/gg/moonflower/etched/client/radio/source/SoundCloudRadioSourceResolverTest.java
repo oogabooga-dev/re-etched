@@ -1,5 +1,7 @@
 package gg.moonflower.etched.client.radio.source;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.sun.net.httpserver.HttpExchange;
 import gg.moonflower.etched.client.radio.RadioCancellation;
 import gg.moonflower.etched.client.radio.RadioFailure;
@@ -126,6 +128,7 @@ class SoundCloudRadioSourceResolverTest {
             fixture.server.handle("/resolve", exchange -> respondJson(exchange, 200, """
                     {"kind":"track","title":"AAC track","streamable":true,
                      "track_authorization":"fixture-token","media":{"transcodings":[
+                      {"format":{"protocol":"cbc-encrypted-hls"}},
                       {"url":"%s","preset":"aac_96k","format":{"protocol":"hls","mime_type":"audio/mp4"}},
                       {"url":"%s","preset":"aac_160k","format":{"protocol":"hls","mime_type":"audio/mp4"}}
                      ]}}
@@ -231,6 +234,38 @@ class SoundCloudRadioSourceResolverTest {
                     () -> fixture.resolver.resolveProgram(TRACK, fixture.context()));
 
             assertEquals(RadioFailure.Code.UNSUPPORTED_HLS, exception.code());
+        }
+    }
+
+    @Test
+    void reportsProtectionOnlyWhenEveryRenditionIsExplicitlyEncrypted() throws Exception {
+        assertUnavailableProtocols(RadioFailure.Code.SOUNDCLOUD_PROTECTED, "cbc-encrypted-hls");
+        assertUnavailableProtocols(RadioFailure.Code.SOUNDCLOUD_PROTECTED, "ctr-encrypted-hls");
+        assertUnavailableProtocols(RadioFailure.Code.SOUNDCLOUD_PROTECTED, "ctr-encrypted-hls", "cbc-encrypted-hls");
+        assertUnavailableProtocols(RadioFailure.Code.UNSUPPORTED_AUDIO, "cbc-encrypted-hls", "unknown");
+        assertUnavailableProtocols(RadioFailure.Code.UNSUPPORTED_AUDIO, "ctr-encrypted-hls", "hls");
+        assertUnavailableProtocols(RadioFailure.Code.UNSUPPORTED_AUDIO);
+    }
+
+    private static void assertUnavailableProtocols(RadioFailure.Code expected, String... protocols) throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            fixture.installDiscovery("client-one");
+            var transcodings = new JsonArray();
+            for (String protocol : protocols) {
+                var format = new JsonObject();
+                format.addProperty("protocol", protocol);
+                var transcoding = new JsonObject();
+                transcoding.add("format", format);
+                transcodings.add(transcoding);
+            }
+            fixture.server.handle("/resolve", exchange -> respondJson(exchange, 200, """
+                    {"kind":"track","title":"Track","streamable":true,"media":{"transcodings":%s}}
+                    """.formatted(transcodings)));
+
+            var failure = assertThrows(RadioSourceException.class,
+                    () -> fixture.resolver.resolveProgram(TRACK, fixture.context()));
+            assertEquals(expected, failure.code());
+            assertFalse(failure.recoverable());
         }
     }
 
@@ -618,6 +653,7 @@ class SoundCloudRadioSourceResolverTest {
         return """
                 {"kind":"track","title":"Track","streamable":true,
                  "permalink_url":"https://soundcloud.com/artist/track","media":{"transcodings":[
+                   {"format":{"protocol":"ctr-encrypted-hls"}},
                    {"url":"%s","format":{"protocol":"hls","mime_type":"audio/mpeg"}},
                    {"url":"%s","format":{"protocol":"progressive","mime_type":"audio/mpeg"}}
                  ]}}

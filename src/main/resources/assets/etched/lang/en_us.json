@@ -38,6 +38,7 @@
   "screen.etched.radio.error.playback": "Radio playback failed",
   "screen.etched.radio.error.resource_limit": "Radio resource limit reached",
   "screen.etched.radio.error.timeout": "Radio connection timed out",
+  "screen.etched.radio.error.soundcloud_protected": "SoundCloud: protected track. Choose another recording.",
   "screen.etched.radio.error.unsupported_audio": "Radio audio format is not supported",
   "screen.etched.radio.history": "Recent stations",
   "screen.etched.radio.history.clear": "Clear",

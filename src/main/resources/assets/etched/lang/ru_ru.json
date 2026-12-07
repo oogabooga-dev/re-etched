@@ -38,6 +38,7 @@
   "screen.etched.radio.error.playback": "Ошибка воспроизведения радио",
   "screen.etched.radio.error.resource_limit": "Превышен лимит ресурсов радио",
   "screen.etched.radio.error.timeout": "Время подключения к радио истекло",
+  "screen.etched.radio.error.soundcloud_protected": "SoundCloud: трек защищён. Выберите другую запись.",
   "screen.etched.radio.error.unsupported_audio": "Формат аудио радиостанции не поддерживается",
   "screen.etched.radio.history": "Недавние станции",
   "screen.etched.radio.history.clear": "Очистить",

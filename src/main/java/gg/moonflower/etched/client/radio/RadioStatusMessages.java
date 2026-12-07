@@ -3,7 +3,7 @@ package gg.moonflower.etched.client.radio;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
-final class RadioStatusMessages {
+public final class RadioStatusMessages {
 
     private static final String PREFIX = "screen.etched.radio.";
 
@@ -25,11 +25,20 @@ final class RadioStatusMessages {
         };
     }
 
+    public static Component forRecordFailure(Component title, @Nullable Throwable cause) {
+        var failure = RadioReconnectPolicy.classifyCause(cause).orElse(null);
+        if (failure != null && failure.code() == RadioFailure.Code.SOUNDCLOUD_PROTECTED) {
+            return failure(failure);
+        }
+        return Component.translatable("record.etched.downloadFail", title);
+    }
+
     private static Component failure(@Nullable RadioFailure failure) {
         if (failure == null) {
             return Component.translatable(PREFIX + "error.playback");
         }
         String suffix = switch (failure.code()) {
+            case SOUNDCLOUD_PROTECTED -> "soundcloud_protected";
             case INVALID_URL -> "invalid_url";
             case BLOCKED_ADDRESS, UNSAFE_HTTP_STATE -> "blocked_address";
             case CONNECT_TIMEOUT, READ_TIMEOUT -> "timeout";

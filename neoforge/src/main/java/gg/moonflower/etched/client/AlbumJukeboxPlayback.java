@@ -2,6 +2,7 @@ package gg.moonflower.etched.client;
 
 import gg.moonflower.etched.client.radio.RadioCancellation;
 import gg.moonflower.etched.client.radio.RadioKey;
+import gg.moonflower.etched.client.radio.RadioStatusMessages;
 import gg.moonflower.etched.client.radio.RecordStreamLoader;
 import gg.moonflower.etched.client.radio.sound.RadioSoundInstance;
 import gg.moonflower.etched.client.radio.stream.RadioAudioStream;
@@ -158,7 +159,7 @@ public final class AlbumJukeboxPlayback {
         } else {
             var end = load.stream().join().termination().toCompletableFuture().getNow(null);
             if (end != null && end.state() == RadioAudioStream.TerminalState.EOF) advance(game, true);
-            else if (end != null && end.state() == RadioAudioStream.TerminalState.FAILED) downloadFailed(game);
+            else if (end != null && end.state() == RadioAudioStream.TerminalState.FAILED) downloadFailed(game, end.failure());
             else stopSound(game);
         }
     }
@@ -167,12 +168,12 @@ public final class AlbumJukeboxPlayback {
         var ready = load.stream();
         if (!ready.isDone()) return;
         if (ready.isCompletedExceptionally()) {
-            downloadFailed(game);
+            downloadFailed(game, ready.isCancelled() ? null : ready.exceptionNow());
             return;
         }
         var audio = ready.join();
         if (!load.transfer(audio)) {
-            downloadFailed(game);
+            downloadFailed(game, null);
             return;
         }
         var pos = box.getBlockPos();
@@ -265,8 +266,8 @@ public final class AlbumJukeboxPlayback {
         }
     }
 
-    private void downloadFailed(Minecraft game) {
-        game.gui.setOverlayMessage(Component.translatable("record.etched.downloadFail", songs.get(track).entry().song().description()), true);
+    private void downloadFailed(Minecraft game, @Nullable Throwable failure) {
+        game.gui.setOverlayMessage(RadioStatusMessages.forRecordFailure(songs.get(track).entry().song().description(), failure), true);
         // Keep the slot selected so the listener can skip a broken track without retrying it every tick.
         stopSound(game);
     }

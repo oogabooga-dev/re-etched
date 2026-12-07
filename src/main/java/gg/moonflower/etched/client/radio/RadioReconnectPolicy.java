@@ -89,6 +89,10 @@ public final class RadioReconnectPolicy {
     }
 
     public Optional<RadioFailure> classify(Throwable throwable) {
+        return classifyCause(throwable);
+    }
+
+    static Optional<RadioFailure> classifyCause(Throwable throwable) {
         if (throwable == null) {
             return Optional.of(RadioFailure.fatal(RadioFailure.Code.UNKNOWN,
                     "Radio playback failed without an error", null));

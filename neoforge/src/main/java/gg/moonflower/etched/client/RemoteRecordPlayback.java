@@ -3,6 +3,7 @@ package gg.moonflower.etched.client;
 import gg.moonflower.etched.api.record.TrackData;
 import gg.moonflower.etched.client.radio.RadioCancellation;
 import gg.moonflower.etched.client.radio.RadioKey;
+import gg.moonflower.etched.client.radio.RadioStatusMessages;
 import gg.moonflower.etched.client.radio.RecordStreamLoader;
 import gg.moonflower.etched.client.radio.sound.RadioSoundInstance;
 import gg.moonflower.etched.client.radio.stream.RadioAudioStream;
@@ -54,7 +55,7 @@ public final class RemoteRecordPlayback {
             if (!record.hasOwner(game)) {
                 stop(pos);
             } else if (failure != null) {
-                game.gui.setOverlayMessage(Component.translatable("record.etched.downloadFail", title), true);
+                game.gui.setOverlayMessage(RadioStatusMessages.forRecordFailure(title, failure), true);
                 stop(pos);
             } else {
                 record.play(game, title, audio);

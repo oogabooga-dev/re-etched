@@ -1,5 +1,6 @@
 package gg.moonflower.etched.client;
 
+import gg.moonflower.etched.client.radio.RadioStatusMessages;
 import gg.moonflower.etched.client.radio.RecordStreamLoader;
 import gg.moonflower.etched.client.radio.stream.RadioAudioStream;
 import gg.moonflower.etched.common.item.BoomboxItem;
@@ -14,7 +15,6 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.EntityBoundSoundInstance;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -202,7 +202,7 @@ public final class BoomboxPlayback {
         var ready = load.stream();
         if (!ready.isDone()) return;
         if (ready.isCompletedExceptionally()) {
-            showFailure(game);
+            showFailure(game, ready.isCancelled() ? null : ready.exceptionNow());
             stop(game);
             return;
         }
@@ -221,12 +221,12 @@ public final class BoomboxPlayback {
             var end = audio.termination().toCompletableFuture().getNow(null);
             stop(game);
             if (end != null && end.state() == RadioAudioStream.TerminalState.EOF) advance(game, owner);
-            if (end != null && end.state() == RadioAudioStream.TerminalState.FAILED) showFailure(game);
+            if (end != null && end.state() == RadioAudioStream.TerminalState.FAILED) showFailure(game, end.failure());
         }
     }
 
-    private void showFailure(Minecraft game) {
-        game.gui.setOverlayMessage(Component.translatable("record.etched.downloadFail", tracks.get(track).song().description()), true);
+    private void showFailure(Minecraft game, @Nullable Throwable failure) {
+        game.gui.setOverlayMessage(RadioStatusMessages.forRecordFailure(tracks.get(track).song().description(), failure), true);
     }
 
     private void stop(Minecraft game) {

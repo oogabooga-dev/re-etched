@@ -405,6 +405,7 @@ public final class SoundCloudRadioSourceResolver implements RadioSourceProgramRe
         URI aac = null;
         int aacRank = -1;
         String authorization = optionalString(track, "track_authorization");
+        int encryptedCount = 0;
         boolean hls = false;
         boolean other = false;
         for (int i = 0; i < transcodings.size(); i++) {
@@ -434,12 +435,19 @@ public final class SoundCloudRadioSourceResolver implements RadioSourceProgramRe
                 }
             } else {
                 other = true;
+                if ("cbc-encrypted-hls".equals(protocol) || "ctr-encrypted-hls".equals(protocol)) {
+                    encryptedCount++;
+                }
             }
         }
         if (progressive != null) {
             return new Transcoding(progressive, authorization, false);
         }
         if (aac != null) return new Transcoding(aac, authorization, true);
+        if (encryptedCount > 0 && encryptedCount == transcodings.size()) {
+            throw failure(RadioFailure.Code.SOUNDCLOUD_PROTECTED, false,
+                    "SoundCloud offers only encrypted streams for this track", null);
+        }
         if (hls && !other) {
             throw failure(RadioFailure.Code.UNSUPPORTED_HLS, false,
                     "This SoundCloud track has no supported AAC-LC HLS rendition", null);
